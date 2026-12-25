@@ -1,0 +1,41 @@
+name: Auto-Refresh NSE Moving Averages Swing Dashboard
+
+on:
+  schedule:
+    # Off-minute staggered slots during NSE market hours (09:38–15:23 IST, Mon–Fri)
+    - cron: "8,38 4-9 * * 1-5"
+    # Market close & post-close EOD settlement (15:42 & 16:17 IST, Mon–Fri)
+    - cron: "12,47 10 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nse-ma-swing-auto-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch live multi-segment NSE data & rebuild dashboard
+        run: |
+          python3 fetch_swing_ma_data.py swing_ma_data.json
+          python3 build_dashboard.py index.html
+
+      - name: Commit & push refreshed multi-segment dataset
+        run: |
+          git config user.name "NSE MA Swing Bot"
+          git config user.email "actions@github.com"
+          git add swing_ma_data.json charts_midsmall400.json charts_nifty100.json charts_nsecash.json index.html
+          git diff --staged --quiet || git commit -m "chore: auto-refresh MidSmallcap 400, NSE 500 & NSE Cash swing data"
+          git push
