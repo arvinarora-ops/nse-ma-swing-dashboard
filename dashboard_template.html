@@ -483,6 +483,25 @@
         font-size: 11.5px;
         color: var(--text-secondary);
       }
+      .orb-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 10px;
+        margin-block-start: 10px;
+      }
+      .kpi-btn {
+        text-align: start;
+        cursor: pointer;
+        transition: border-color 0.15s ease, background 0.15s ease;
+      }
+      .kpi-btn:hover {
+        border-color: var(--border-strong);
+        background: var(--bg-elevated);
+      }
+      .kpi-btn[aria-pressed="true"] {
+        border-color: var(--accent);
+        background: var(--accent-bg);
+      }
 
       /* Scanner Filter Bar */
       .scanner-panel {
@@ -498,6 +517,23 @@
         display: flex;
         flex-wrap: wrap;
         gap: 6px;
+      }
+      .orb-scanner-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 8px;
+        padding-block-start: 10px;
+        border-block-start: 1px solid var(--border);
+      }
+      .orb-row-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--accent);
+        white-space: nowrap;
+        margin-inline-end: 2px;
       }
       .scan-pill {
         display: inline-flex;
@@ -1173,6 +1209,7 @@
     <!-- SEGMENT SCREENER VIEW (Pages 1, 2, 3) -->
     <section id="segment-view" aria-label="Segment swing screener">
       <div class="kpi-grid" id="segment-kpis"></div>
+      <div class="orb-kpi-grid" id="segment-orb-kpis" role="group" aria-label="ORB and PDH/PDL breakout summary"></div>
 
       <div class="scanner-panel" style="margin-block-start:12px;">
         <div class="flex-between">
@@ -1180,6 +1217,11 @@
           <div class="flex-gap">
             <button type="button" class="btn btn-sm" id="btn-export-csv">Export CSV</button>
           </div>
+        </div>
+
+        <div class="orb-scanner-row" role="group" aria-label="ORB and PDH/PDL breakout scanners">
+          <span class="orb-row-label">ORB &amp; PDH / PDL:</span>
+          <div class="scanner-pills" id="orb-scanner-pills"></div>
         </div>
 
         <div class="filter-row">
@@ -1226,7 +1268,7 @@
         <div class="table-toolbar">
           <div>
             <h2 class="table-title" id="segment-table-heading">Nifty MidSmallcap 400 — Moving Averages Swing Screener</h2>
-            <div class="table-sub" id="segment-table-sub">Click any stock row to inspect its 120-day daily candlestick chart, 10/20/50/200 DMA levels, position sizer &amp; 12-point checklist.</div>
+            <div class="table-sub" id="segment-table-sub">Click any stock row to inspect its 120-day daily candlestick chart, 10/20/50/200 DMA levels, ORB &amp; PDH/PDL levels, position sizer &amp; 12-point checklist.</div>
           </div>
           <div class="mono muted" id="table-row-count" style="font-size:12px;">0 stocks</div>
         </div>
@@ -1246,6 +1288,9 @@
                 </th>
                 <th scope="col" data-key="primarySetup" data-type="text">
                   <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">Active Setup <span class="sort-icon" aria-hidden="true"></span></button>
+                </th>
+                <th scope="col" data-key="orbPd" data-type="number">
+                  <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">ORB &amp; PDH / PDL <span class="sort-icon" aria-hidden="true"></span></button>
                 </th>
                 <th scope="col" data-key="aligned" data-type="number">
                   <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">10 / 20 / 50 / 200 DMA <span class="sort-icon" aria-hidden="true"></span></button>
@@ -1282,6 +1327,31 @@
     <!-- PAGE 4: MARKET REGIME, SECTORS, POSITION SIZER, JOURNAL & HANDBOOK -->
     <section id="playbook-view" class="hidden" aria-label="Market regime, sector leadership, position sizer, and trade journal">
       <div class="kpi-grid" id="benchmark-cards"></div>
+
+      <!-- Cross-Segment ORB & PDH / PDL Breakout Summary Row -->
+      <div class="panel-card" style="margin-block-start:12px;">
+        <div class="flex-between">
+          <h2>ORB &amp; PDH / PDL Breakout Breadth Across Segments</h2>
+          <span class="badge badge-accent">15m ORB (09:15–09:30 IST) + Prev Day High/Low</span>
+        </div>
+        <div tabindex="0" role="region" aria-label="Cross-segment ORB and PDH/PDL summary" class="table-wrapper" style="max-block-size:240px;">
+          <table class="data-table" style="min-inline-size:740px;">
+            <caption>Cross-Segment ORB and PDH/PDL Breakouts</caption>
+            <thead>
+              <tr>
+                <th scope="col">Segment</th>
+                <th scope="col">ORB + PDH Confluence ↑</th>
+                <th scope="col">15m ORB High ↑</th>
+                <th scope="col">PDH Breakout ↑</th>
+                <th scope="col">15m ORB Low ↓</th>
+                <th scope="col">PDL Breakdown ↓</th>
+                <th scope="col">Inside PDH–PDL</th>
+              </tr>
+            </thead>
+            <tbody id="playbook-orb-tbody"></tbody>
+          </table>
+        </div>
+      </div>
 
       <div class="two-col" style="margin-block-start:12px;">
         <!-- Sector Leadership Matrix -->
@@ -1519,6 +1589,10 @@ Supertrend(10, 3) direction == bullish
               <input type="checkbox" id="chk-chart-levels" checked>
               <span>Entry / SL / 2R / 7-ATR</span>
             </label>
+            <label class="check-label" style="padding:0;">
+              <input type="checkbox" id="chk-chart-orbpd" checked>
+              <span>ORB &amp; PDH / PDL</span>
+            </label>
           </div>
         </div>
 
@@ -1720,8 +1794,11 @@ Supertrend(10, 3) direction == bullish
       return state.framework === 'article' ? ev.articleScore : ev.enhancedScore;
     }
 
+    const ORB_BEAR_SCANS = new Set(['ORB_BEAR', 'PDL_BREAKDOWN', 'ORB_PDL_BEAR', 'EXIT10']);
+
     function matchesScanner(stock, scanKey) {
       const ev = getEval(stock);
+      const op = stock.orbPd || {};
       switch (scanKey) {
         case 'ALL': return true;
         case 'QUALIFIED': return state.framework === 'article' ? ev.articleQualified : ev.enhancedQualified;
@@ -1731,6 +1808,13 @@ Supertrend(10, 3) direction == bullish
         case 'TIGHT': return ev.setups.tight1020;
         case 'TRIM7': return ev.ext50Atr >= 7.0;
         case 'EXIT10': return ev.trail10Status !== 'HOLD_ABOVE_10' && ev.above50;
+        case 'ORB_PDH_BULL': return op.confluence === 'ORB_PDH_BULL';
+        case 'ORB_BULL': return op.orbStatus === 'ORB_BULL';
+        case 'PDH_BREAKOUT': return op.pdStatus === 'PDH_BREAKOUT';
+        case 'ORB_BEAR': return op.orbStatus === 'ORB_BEAR';
+        case 'PDL_BREAKDOWN': return op.pdStatus === 'PDL_BREAKDOWN';
+        case 'ORB_PDL_BEAR': return op.confluence === 'ORB_PDL_BEAR';
+        case 'INSIDE_PD': return op.pdStatus === 'INSIDE_PD';
         default: return true;
       }
     }
@@ -1741,7 +1825,7 @@ Supertrend(10, 3) direction == bullish
       return base.filter(s => {
         const ev = getEval(s);
         if (!matchesScanner(s, state.scanner)) return false;
-        if (state.above200Only && !ev.above200 && state.scanner !== 'EXIT10') return false;
+        if (state.above200Only && !ev.above200 && !ORB_BEAR_SCANS.has(state.scanner)) return false;
         if (state.hideChoppy && ev.isChoppy) return false;
         if (state.sector !== 'ALL' && s.sector !== state.sector) return false;
         if (state.minTurnover > 0 && (s.avgTurnoverCr || 0) < state.minTurnover) return false;
@@ -1757,12 +1841,25 @@ Supertrend(10, 3) direction == bullish
       });
     }
 
+    function getOrbPdRank(stock) {
+      const op = stock.orbPd || {};
+      let base = 0;
+      if (op.confluence === 'ORB_PDH_BULL') base = 400;
+      else if (op.pdStatus === 'PDH_BREAKOUT') base = 300;
+      else if (op.orbStatus === 'ORB_BULL') base = 200;
+      else if (op.confluence === 'ORB_PDL_BEAR') base = -400;
+      else if (op.pdStatus === 'PDL_BREAKDOWN') base = -300;
+      else if (op.orbStatus === 'ORB_BEAR') base = -200;
+      return base + (Number(op.pdDistPct) || 0);
+    }
+
     function getSortValue(stock, key) {
       const ev = getEval(stock);
       switch (key) {
         case 'symbol': return stock.symbol;
         case 'ltp': return stock.changePct;
         case 'primarySetup': return ev.primarySetup;
+        case 'orbPd': return getOrbPdRank(stock);
         case 'aligned': return (ev.aligned ? 4 : 0) + (ev.above200 ? 2 : 0) + (ev.above50 ? 1 : 0);
         case 'dist20': return ev.dist.ma20;
         case 'ext50Atr': return ev.ext50Atr;
@@ -1819,14 +1916,22 @@ Supertrend(10, 3) direction == bullish
       const stocks = getSegmentStocks(state.page);
       const n = stocks.length || 1;
       let above200 = 0, above50 = 0, aligned = 0, setups = 0, trim7 = 0, choppy = 0;
+      let orbPdhBull = 0, orbBull = 0, orbBear = 0, pdhBo = 0, pdlBd = 0, insidePd = 0;
       for (const s of stocks) {
         const ev = getEval(s);
+        const op = s.orbPd || {};
         if (ev.above200) above200++;
         if (ev.above50) above50++;
         if (ev.aligned) aligned++;
         if (ev.setups.breakout || ev.setups.pullback20 || ev.setups.undercutReclaim || ev.setups.tight1020) setups++;
         if (ev.ext50Atr >= 7.0) trim7++;
         if (ev.isChoppy) choppy++;
+        if (op.confluence === 'ORB_PDH_BULL') orbPdhBull++;
+        if (op.orbStatus === 'ORB_BULL') orbBull++;
+        if (op.orbStatus === 'ORB_BEAR') orbBear++;
+        if (op.pdStatus === 'PDH_BREAKOUT') pdhBo++;
+        if (op.pdStatus === 'PDL_BREAKDOWN') pdlBd++;
+        if (op.pdStatus === 'INSIDE_PD') insidePd++;
       }
       const p200 = (above200 / n * 100).toFixed(1);
       const p50 = (above50 / n * 100).toFixed(1);
@@ -1860,6 +1965,30 @@ Supertrend(10, 3) direction == bullish
           <span class="kpi-sub">${trim7} extended &ge;7 ATR &bull; ${choppy} choppy sideways</span>
         </div>
       `;
+
+      // Dedicated Row 2: ORB & PDH / PDL Breakout KPI Cards (clickable quick-filters)
+      document.getElementById('segment-orb-kpis').innerHTML = `
+        <button type="button" class="kpi-card kpi-btn" data-orb-kpi="ORB_PDH_BULL" aria-pressed="${state.scanner === 'ORB_PDH_BULL'}">
+          <span class="kpi-label">ORB + PDH Confluence ↑</span>
+          <span class="kpi-val bull">${orbPdhBull} <span class="muted" style="font-size:12.5px;">(${(orbPdhBull / n * 100).toFixed(1)}%)</span></span>
+          <span class="kpi-sub">Above BOTH 15m ORB High &amp; Prev Day High</span>
+        </button>
+        <button type="button" class="kpi-card kpi-btn" data-orb-kpi="ORB_BULL" aria-pressed="${state.scanner === 'ORB_BULL'}">
+          <span class="kpi-label">15m ORB High ↑ / Low ↓</span>
+          <span class="kpi-val"><span class="bull">${orbBull}↑</span> <span class="muted" style="font-size:13px;">/</span> <span class="bear">${orbBear}↓</span></span>
+          <span class="kpi-sub">09:15–09:30 IST opening range breakouts</span>
+        </button>
+        <button type="button" class="kpi-card kpi-btn" data-orb-kpi="PDH_BREAKOUT" aria-pressed="${state.scanner === 'PDH_BREAKOUT'}">
+          <span class="kpi-label">PDH Breakout ↑ / PDL ↓</span>
+          <span class="kpi-val"><span class="bull">${pdhBo}↑</span> <span class="muted" style="font-size:13px;">/</span> <span class="bear">${pdlBd}↓</span></span>
+          <span class="kpi-sub">Previous Day High / Low breakouts</span>
+        </button>
+        <button type="button" class="kpi-card kpi-btn" data-orb-kpi="INSIDE_PD" aria-pressed="${state.scanner === 'INSIDE_PD'}">
+          <span class="kpi-label">Inside PDH–PDL (NR Coil)</span>
+          <span class="kpi-val accent">${insidePd} <span class="muted" style="font-size:12.5px;">(${(insidePd / n * 100).toFixed(1)}%)</span></span>
+          <span class="kpi-sub">Trading inside prior day range — breakout watch</span>
+        </button>
+      `;
     }
 
     function renderScannerPills() {
@@ -1876,6 +2005,24 @@ Supertrend(10, 3) direction == bullish
       ];
       const wrap = document.getElementById('scanner-pills');
       wrap.innerHTML = defs.map(d => {
+        const cnt = stocks.filter(s => matchesScanner(s, d.key)).length;
+        const pressed = state.scanner === d.key ? 'true' : 'false';
+        return `<button type="button" class="scan-pill" data-scan="${d.key}" aria-pressed="${pressed}">
+          <span>${escHtml(d.label)}</span>
+          <span class="cnt">${cnt}</span>
+        </button>`;
+      }).join('');
+
+      const orbDefs = [
+        { key: 'ORB_PDH_BULL', label: 'ORB + PDH Confluence ↑' },
+        { key: 'ORB_BULL', label: '15m ORB High ↑' },
+        { key: 'PDH_BREAKOUT', label: 'PDH Breakout ↑' },
+        { key: 'ORB_BEAR', label: '15m ORB Low ↓' },
+        { key: 'PDL_BREAKDOWN', label: 'PDL Breakdown ↓' },
+        { key: 'ORB_PDL_BEAR', label: 'ORB + PDL Confluence ↓' },
+        { key: 'INSIDE_PD', label: 'Inside PDH–PDL' }
+      ];
+      document.getElementById('orb-scanner-pills').innerHTML = orbDefs.map(d => {
         const cnt = stocks.filter(s => matchesScanner(s, d.key)).length;
         const pressed = state.scanner === d.key ? 'true' : 'false';
         return `<button type="button" class="scan-pill" data-scan="${d.key}" aria-pressed="${pressed}">
@@ -1928,13 +2075,14 @@ Supertrend(10, 3) direction == bullish
 
       const tbody = document.getElementById('screener-tbody');
       if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="11" class="empty-state">No stocks match the active scanner and filters in this segment. Try relaxing the "Above 200 DMA" or Turnover filter, or switch to "All Segment".</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="12" class="empty-state">No stocks match the active scanner and filters in this segment. Try relaxing the "Above 200 DMA" or Turnover filter, or switch to "All Segment".</td></tr>`;
         return;
       }
 
       const htmlParts = [];
       for (const s of rows) {
         const ev = getEval(s);
+        const op = s.orbPd || {};
         const score = getStockScore(s);
         const chgCls = s.changePct >= 0 ? 'bull' : 'bear';
 
@@ -1956,6 +2104,22 @@ Supertrend(10, 3) direction == bullish
           setupBadge = `<span class="badge badge-bull">Leader Stack</span>`;
         }
         const extraTags = ev.setupTags.slice(1).map(t => `<span class="badge badge-neutral" style="font-size:10px;">${escHtml(t)}</span>`).join(' ');
+
+        // ORB & PDH / PDL Breakout badge
+        let orbPdBadge = '<span class="badge badge-neutral" style="font-size:10px;">Inside PDH–PDL</span>';
+        if (op.confluence === 'ORB_PDH_BULL') {
+          orbPdBadge = '<span class="badge badge-bull" style="font-size:10px;">ORB + PDH ↑</span>';
+        } else if (op.confluence === 'ORB_PDL_BEAR') {
+          orbPdBadge = '<span class="badge badge-bear" style="font-size:10px;">ORB + PDL ↓</span>';
+        } else if (op.pdStatus === 'PDH_BREAKOUT') {
+          orbPdBadge = '<span class="badge badge-bull" style="font-size:10px;">PDH Breakout ↑</span>';
+        } else if (op.pdStatus === 'PDL_BREAKDOWN') {
+          orbPdBadge = '<span class="badge badge-bear" style="font-size:10px;">PDL Breakdown ↓</span>';
+        } else if (op.orbStatus === 'ORB_BULL') {
+          orbPdBadge = '<span class="badge badge-accent" style="font-size:10px;">15m ORB High ↑</span>';
+        } else if (op.orbStatus === 'ORB_BEAR') {
+          orbPdBadge = '<span class="badge badge-warn" style="font-size:10px;">15m ORB Low ↓</span>';
+        }
 
         // 10-DMA Trailing status badge
         let trailHtml = '<span class="badge badge-bull" style="font-size:10px;">Hold &gt;10 DMA</span>';
@@ -2013,6 +2177,11 @@ Supertrend(10, 3) direction == bullish
               ${setupBadge}
               ${extraTags}
             </div>
+          </td>
+          <td class="mono" style="font-size:10.5px;line-height:1.4;">
+            <div style="margin-block-end:3px;">${orbPdBadge}</div>
+            <div class="muted">ORB ${fmtNum(op.orbHigh, 1)} / ${fmtNum(op.orbLow, 1)}</div>
+            <div>PDH ${fmtNum(op.pdh, 1)} / L ${fmtNum(op.pdl, 1)}</div>
           </td>
           <td>
             <div class="ma-stack">
@@ -2075,6 +2244,31 @@ Supertrend(10, 3) direction == bullish
             200 ${state.maMode.toUpperCase()}: ${fmtNum(m.ma200, 0)} (${m.above200 ? '<span class="bull">Above</span>' : '<span class="bear">Below</span>'} ${slopeArrow(m.slope200)}) &bull; 1M: ${fmtSigned(b.perf1m)}
           </span>
         </div>`;
+      }).join('');
+
+      // Cross-Segment ORB & PDH / PDL Breakout Table
+      const segDefs = [
+        { key: 'midsmall400', label: '1. Nifty MidSmallcap 400' },
+        { key: 'nse500', label: '2. NSE 500' },
+        { key: 'nsecash', label: '3. NSE Cash' }
+      ];
+      document.getElementById('playbook-orb-tbody').innerHTML = segDefs.map(seg => {
+        const list = getSegmentStocks(seg.key);
+        const orbPdh = list.filter(s => s.orbPd?.confluence === 'ORB_PDH_BULL').length;
+        const orbH = list.filter(s => s.orbPd?.orbStatus === 'ORB_BULL').length;
+        const pdh = list.filter(s => s.orbPd?.pdStatus === 'PDH_BREAKOUT').length;
+        const orbL = list.filter(s => s.orbPd?.orbStatus === 'ORB_BEAR').length;
+        const pdl = list.filter(s => s.orbPd?.pdStatus === 'PDL_BREAKDOWN').length;
+        const ins = list.filter(s => s.orbPd?.pdStatus === 'INSIDE_PD').length;
+        return `<tr>
+          <th scope="row">${escHtml(seg.label)} <span class="muted mono">(${list.length})</span></th>
+          <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="ORB_PDH_BULL"><span class="bull">${orbPdh}</span></button></td>
+          <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="ORB_BULL"><span class="accent">${orbH}</span></button></td>
+          <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="PDH_BREAKOUT"><span class="bull">${pdh}</span></button></td>
+          <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="ORB_BEAR"><span class="warn">${orbL}</span></button></td>
+          <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="PDL_BREAKDOWN"><span class="bear">${pdl}</span></button></td>
+          <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="INSIDE_PD">${ins}</button></td>
+        </tr>`;
       }).join('');
 
       // Sector RS Table
@@ -2363,6 +2557,7 @@ Supertrend(10, 3) direction == bullish
 
       // Horizontal Trade Plan Lines
       const ev = getEval(stock);
+      const op = stock.orbPd || {};
       if (document.getElementById('chk-chart-levels').checked) {
         candleSeries.createPriceLine({ price: ev.plan.entry, color: '#38bdf8', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'Entry' });
         candleSeries.createPriceLine({ price: ev.plan.stop, color: '#f43f5e', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'Stop' });
@@ -2370,6 +2565,12 @@ Supertrend(10, 3) direction == bullish
         if (ev.plan.trim7Atr < ev.plan.t2r * 1.45) {
           candleSeries.createPriceLine({ price: ev.plan.trim7Atr, color: '#f59e0b', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: '7 ATR Trim' });
         }
+      }
+      if (document.getElementById('chk-chart-orbpd').checked && op.pdh && op.pdl) {
+        candleSeries.createPriceLine({ price: op.pdh, color: '#22c55e', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'PDH' });
+        candleSeries.createPriceLine({ price: op.pdl, color: '#fb7185', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: 'PDL' });
+        if (op.orbHigh) candleSeries.createPriceLine({ price: op.orbHigh, color: '#0ea5e9', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: '15m ORB H' });
+        if (op.orbLow) candleSeries.createPriceLine({ price: op.orbLow, color: '#f59e0b', lineWidth: 1, lineStyle: 3, axisLabelVisible: true, title: '15m ORB L' });
       }
 
       chart.timeScale().fitContent();
@@ -2402,6 +2603,7 @@ Supertrend(10, 3) direction == bullish
       if (!stock) return;
       state.activeStock = stock;
       const ev = getEval(stock);
+      const op = stock.orbPd || {};
       const reg = (appData.regime || {})[state.maMode] || (appData.regime || {}).sma || {};
       const m = state.maMode.toUpperCase();
 
@@ -2414,10 +2616,20 @@ Supertrend(10, 3) direction == bullish
       `;
       document.getElementById('modal-tv-link').href = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(stock.symbol)}&interval=D`;
 
-      // Article Method vs Proposed NSE Enhancements Split
+      // Article Method vs Proposed NSE Enhancements + ORB & PDH/PDL Split
       const trailTxt = ev.trail10Status === 'HOLD_ABOVE_10' ? 'Hold (Close > 10 DMA)'
                      : ev.trail10Status === 'INTRADAY_DIP_HELD' ? 'Intraday Dip Recovered > 10'
                      : 'Daily Close < 10 (Exit Final)';
+      const orbLabel = op.orbStatus === 'ORB_BULL' ? `Breakout > ORB H (${fmtSigned(op.orbDistPct)})`
+                     : op.orbStatus === 'ORB_BEAR' ? `Breakdown < ORB L (${fmtSigned(op.orbDistPct)})`
+                     : 'Inside 15m ORB';
+      const pdLabel = op.pdStatus === 'PDH_BREAKOUT' ? `PDH Breakout (${fmtSigned(op.pdDistPct)})`
+                    : op.pdStatus === 'PDL_BREAKDOWN' ? `PDL Breakdown (${fmtSigned(op.pdDistPct)})`
+                    : 'Inside PDH–PDL';
+      const confLabel = op.confluence === 'ORB_PDH_BULL' ? 'ORB + PDH Bullish Confluence ↑'
+                      : op.confluence === 'ORB_PDL_BEAR' ? 'ORB + PDL Bearish Confluence ↓'
+                      : 'No Dual Confluence';
+
       document.getElementById('modal-rules-grid').innerHTML = `
         <div class="rule-box">
           <h3 style="margin:0;color:var(--accent);">Article Method (Freedom Trades Core)</h3>
@@ -2438,6 +2650,16 @@ Supertrend(10, 3) direction == bullish
           <div class="rule-row"><span>RS vs Nifty 500 (1M / 3M)</span><strong class="${stock.rsNifty1m >= 0 ? 'bull' : 'bear'}">${fmtSigned(stock.rsNifty1m)} / ${fmtSigned(stock.rsNifty3m)}</strong></div>
           <div class="rule-row"><span>RS vs Sector (${escHtml(stock.sector)})</span><strong class="${stock.rsSector1m >= 0 ? 'bull' : 'bear'}">${fmtSigned(stock.rsSector1m)}</strong></div>
           <div class="rule-row"><span>ATR(14) &amp; 10D Liquidity</span><span class="mono">${fmtPrice(stock.atr14)} (${fmtNum(stock.atrPct, 1)}%) &bull; ₹${fmtNum(stock.avgTurnoverCr, 1)} Cr</span></div>
+        </div>
+        <div class="rule-box">
+          <h3 style="margin:0;color:var(--warn);">15m ORB &amp; PDH / PDL Breakout Levels</h3>
+          <div class="rule-row"><span>Confluence Signal</span><strong class="${op.confluence === 'ORB_PDH_BULL' ? 'bull' : op.confluence === 'ORB_PDL_BEAR' ? 'bear' : 'muted'}">${confLabel}</strong></div>
+          <div class="rule-row"><span>15m ORB High (09:15–09:30)</span><strong class="mono">${fmtPrice(op.orbHigh)}</strong></div>
+          <div class="rule-row"><span>15m ORB Low (09:15–09:30)</span><strong class="mono">${fmtPrice(op.orbLow)}</strong></div>
+          <div class="rule-row"><span>15m ORB State</span><strong class="${op.orbStatus === 'ORB_BULL' ? 'bull' : op.orbStatus === 'ORB_BEAR' ? 'bear' : 'muted'}">${orbLabel}</strong></div>
+          <div class="rule-row"><span>Previous Day High (PDH)</span><strong class="mono">${fmtPrice(op.pdh)}</strong></div>
+          <div class="rule-row"><span>Previous Day Low (PDL)</span><strong class="mono">${fmtPrice(op.pdl)}</strong></div>
+          <div class="rule-row"><span>PDH / PDL State</span><strong class="${op.pdStatus === 'PDH_BREAKOUT' ? 'bull' : op.pdStatus === 'PDL_BREAKDOWN' ? 'bear' : 'muted'}">${pdLabel}</strong></div>
         </div>
       `;
 
@@ -2554,6 +2776,33 @@ Supertrend(10, 3) direction == bullish
           };
           updateMode(s.sma, 7);
           updateMode(s.ema, 11);
+          // Recompute live ORB & PDH/PDL breakout state against live LTP
+          if (s.orbPd) {
+            const op = s.orbPd;
+            if (op.pdh && c > op.pdh) {
+              op.pdStatus = 'PDH_BREAKOUT';
+              op.pdDistPct = Number(((c - op.pdh) / op.pdh * 100).toFixed(2));
+            } else if (op.pdl && c < op.pdl) {
+              op.pdStatus = 'PDL_BREAKDOWN';
+              op.pdDistPct = Number(((c - op.pdl) / op.pdl * 100).toFixed(2));
+            } else {
+              op.pdStatus = 'INSIDE_PD';
+              op.pdDistPct = op.pdh ? Number(((c - op.pdh) / op.pdh * 100).toFixed(2)) : 0;
+            }
+            if (op.orbHigh && c > op.orbHigh) {
+              op.orbStatus = 'ORB_BULL';
+              op.orbDistPct = Number(((c - op.orbHigh) / op.orbHigh * 100).toFixed(2));
+            } else if (op.orbLow && c < op.orbLow) {
+              op.orbStatus = 'ORB_BEAR';
+              op.orbDistPct = Number(((c - op.orbLow) / op.orbLow * 100).toFixed(2));
+            } else {
+              op.orbStatus = 'INSIDE_ORB';
+              op.orbDistPct = 0;
+            }
+            op.confluence = (op.orbStatus === 'ORB_BULL' && op.pdStatus === 'PDH_BREAKOUT') ? 'ORB_PDH_BULL'
+                          : (op.orbStatus === 'ORB_BEAR' && op.pdStatus === 'PDL_BREAKDOWN') ? 'ORB_PDL_BEAR'
+                          : 'NONE';
+          }
           updated++;
         }
       }
@@ -2619,9 +2868,16 @@ Supertrend(10, 3) direction == bullish
     /* ========================================================================
        NAVIGATION & MASTER RENDER
        ======================================================================== */
+    let pendingJumpScan = null;
+
     function switchPage(page) {
       state.page = page;
-      state.scanner = 'ALL';
+      state.scanner = pendingJumpScan || 'ALL';
+      pendingJumpScan = null;
+      if (ORB_BEAR_SCANS.has(state.scanner)) {
+        state.above200Only = false;
+        document.getElementById('chk-above200').checked = false;
+      }
       state.sector = 'ALL';
       state.tier = 'ALL';
       document.getElementById('filter-tier').value = 'ALL';
@@ -2724,17 +2980,50 @@ Supertrend(10, 3) direction == bullish
         document.getElementById('status-toast').classList.add('hidden');
       });
 
-      // Scanner pills
+      // Scanner pills (Row 1 MA Scanners + Row 2 ORB & PDH / PDL Scanners + ORB KPI Cards)
+      const selectScanner = (scanKey) => {
+        state.scanner = state.scanner === scanKey && scanKey !== 'ALL' ? 'ALL' : scanKey;
+        if (ORB_BEAR_SCANS.has(state.scanner)) {
+          state.above200Only = false;
+          document.getElementById('chk-above200').checked = false;
+        }
+        renderSegmentKpis();
+        renderScannerPills();
+        renderScreenerTable();
+      };
       document.getElementById('scanner-pills').addEventListener('click', (e) => {
         const btn = e.target.closest('button[data-scan]');
         if (!btn) return;
         state.scanner = btn.dataset.scan;
-        if (state.scanner === 'EXIT10') {
+        if (ORB_BEAR_SCANS.has(state.scanner)) {
           state.above200Only = false;
           document.getElementById('chk-above200').checked = false;
         }
+        renderSegmentKpis();
         renderScannerPills();
         renderScreenerTable();
+      });
+      document.getElementById('orb-scanner-pills').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-scan]');
+        if (!btn) return;
+        selectScanner(btn.dataset.scan);
+      });
+      document.getElementById('segment-orb-kpis').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-orb-kpi]');
+        if (!btn) return;
+        selectScanner(btn.dataset.orbKpi);
+      });
+      document.getElementById('playbook-orb-tbody').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-jump-seg]');
+        if (!btn) return;
+        const seg = btn.dataset.jumpSeg;
+        const scan = btn.dataset.jumpScan;
+        pendingJumpScan = scan;
+        if (location.hash === '#' + seg) {
+          switchPage(seg);
+        } else {
+          location.hash = '#' + seg;
+        }
       });
 
       // Filters
@@ -2818,6 +3107,9 @@ Supertrend(10, 3) direction == bullish
         if (state.activeStock) renderModalChart(state.activeStock);
       });
       document.getElementById('chk-chart-levels').addEventListener('change', () => {
+        if (state.activeStock) renderModalChart(state.activeStock);
+      });
+      document.getElementById('chk-chart-orbpd').addEventListener('change', () => {
         if (state.activeStock) renderModalChart(state.activeStock);
       });
       document.getElementById('modal-checklist').addEventListener('change', () => {
@@ -2923,12 +3215,16 @@ Supertrend(10, 3) direction == bullish
         const m = state.maMode.toUpperCase();
         downloadCsv(
           `nse_${state.page}_${state.maMode}_swing_${appData.meta?.lastMarketDate || 'latest'}.csv`,
-          ['Symbol', 'Name', 'Sector', 'Tier', 'FnO', 'LTP', 'Chg%', 'PrimarySetup', `${m}10`, `${m}20`, `${m}50`, `${m}200`, 'Dist20%', 'Trail10', 'Ext50_ATR', 'RSI14', 'MACD_Hist', 'Supertrend', 'VolRatio10D', 'TurnoverCr', 'RS_N500_1M', 'RS_Sec_1M', 'Entry', 'Stop', 'Target2R', 'Trim7ATR', 'Score'],
+          ['Symbol', 'Name', 'Sector', 'Tier', 'FnO', 'LTP', 'Chg%', 'PrimarySetup', 'ORB_High', 'ORB_Low', 'ORB_Status', 'PDH', 'PDL', 'PD_Status', 'ORB_PD_Confluence', `${m}10`, `${m}20`, `${m}50`, `${m}200`, 'Dist20%', 'Trail10', 'Ext50_ATR', 'RSI14', 'MACD_Hist', 'Supertrend', 'VolRatio10D', 'TurnoverCr', 'RS_N500_1M', 'RS_Sec_1M', 'Entry', 'Stop', 'Target2R', 'Trim7ATR', 'Score'],
           rows.map(s => {
             const ev = getEval(s);
+            const op = s.orbPd || {};
             return [
               s.symbol, s.name, s.sector, s.capTier, s.isFnO ? 'F&O' : 'Cash',
-              s.ltp, s.changePct, ev.primarySetup, ev.ma10, ev.ma20, ev.ma50, ev.ma200,
+              s.ltp, s.changePct, ev.primarySetup,
+              op.orbHigh ?? '', op.orbLow ?? '', op.orbStatus ?? '',
+              op.pdh ?? '', op.pdl ?? '', op.pdStatus ?? '', op.confluence ?? '',
+              ev.ma10, ev.ma20, ev.ma50, ev.ma200,
               ev.dist.ma20, ev.trail10Status, ev.ext50Atr, s.rsi14, s.macdHist,
               s.supertrendBull ? 'Bullish' : 'Bearish', s.volRatio10, s.avgTurnoverCr,
               s.rsNifty1m, s.rsSector1m, ev.plan.entry, ev.plan.stop, ev.plan.t2r, ev.plan.trim7Atr,

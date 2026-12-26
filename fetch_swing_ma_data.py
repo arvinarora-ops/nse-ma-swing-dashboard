@@ -410,6 +410,64 @@ def fetch_yahoo_daily(yahoo_symbol, range_str="2y", retries=2):
     return None, None
 
 
+def fetch_yahoo_orb_15m(yahoo_symbol, retries=1):
+    """Fetch latest NSE session 09:15-09:30 IST 15m Opening Range High/Low."""
+    encoded = urllib.parse.quote(yahoo_symbol, safe="")
+    url = (
+        f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}"
+        f"?interval=15m&range=5d&includePrePost=false"
+    )
+    for attempt in range(retries + 1):
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+            )
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                payload = json.loads(resp.read().decode("utf-8"))
+            res = payload.get("chart", {}).get("result")
+            if not res:
+                return None
+            chart = res[0]
+            ts_list = chart.get("timestamp") or []
+            quote = (chart.get("indicators", {}).get("quote") or [{}])[0]
+            highs = quote.get("high") or []
+            lows = quote.get("low") or []
+            opens = quote.get("open") or []
+            closes = quote.get("close") or []
+
+            bars_15m = []
+            for i, ts in enumerate(ts_list):
+                if i >= len(closes) or closes[i] is None:
+                    continue
+                c = float(closes[i])
+                if c <= 0 or math.isnan(c):
+                    continue
+                o = float(opens[i]) if i < len(opens) and opens[i] is not None else c
+                h = float(highs[i]) if i < len(highs) and highs[i] is not None else max(o, c)
+                l = float(lows[i]) if i < len(lows) and lows[i] is not None else min(o, c)
+                dt = datetime.datetime.fromtimestamp(int(ts), tz=IST)
+                bars_15m.append({"dt": dt, "d": dt.strftime("%Y-%m-%d"), "h": max(h, o, c), "l": min(l, o, c)})
+            if not bars_15m:
+                return None
+
+            last_day = bars_15m[-1]["d"]
+            session = [b for b in bars_15m if b["d"] == last_day]
+            if not session:
+                return None
+            # Prefer exact 09:15 IST bar; fallback to earliest bar of latest session
+            orb_bar = next((b for b in session if b["dt"].hour == 9 and b["dt"].minute == 15), session[0])
+            return {
+                "orbHigh": round(orb_bar["h"], 2),
+                "orbLow": round(orb_bar["l"], 2),
+                "orbDate": last_day,
+            }
+        except Exception:
+            if attempt < retries:
+                time.sleep(0.35 * (attempt + 1))
+    return None
+
+
 # ── Technical Indicator Math ──────────────────────────────────────────────────
 
 def calc_sma_series(values, period):
@@ -1061,6 +1119,60 @@ def analyze_stock(symbol, tv_meta_map, nifty500_perf1m, nifty500_perf3m, sector_
     is_cash = segment_flags["nsecash"]
     cap_tier = "MidSmallcap 400" if is_ms400 else ("Nifty 100" if is_n500 else "NSE Cash")
 
+    # PDH / PDL (Previous Trading Day High / Low) + 15m ORB (09:15-09:30 IST)
+    pdh = round(bars[-2]["h"], 2)
+    pdl = round(bars[-2]["l"], 2)
+    if c > pdh:
+        pd_status = "PDH_BREAKOUT"
+        pd_dist_pct = round(((c - pdh) / pdh) * 100.0, 2) if pdh else 0.0
+    elif c < pdl:
+        pd_status = "PDL_BREAKDOWN"
+        pd_dist_pct = round(((c - pdl) / pdl) * 100.0, 2) if pdl else 0.0
+    else:
+        pd_status = "INSIDE_PD"
+        pd_dist_pct = round(((c - pdh) / pdh) * 100.0, 2) if pdh else 0.0
+
+    orb_info = fetch_yahoo_orb_15m(yahoo_sym, retries=1)
+    if orb_info and orb_info["orbHigh"] > 0 and orb_info["orbLow"] > 0:
+        orb_high = orb_info["orbHigh"]
+        orb_low = orb_info["orbLow"]
+        orb_date = orb_info["orbDate"]
+    else:
+        # Safe fallback using today's open ± 0.35 * ATR if 15m bar temporarily unavailable
+        orb_high = round(min(bars[-1]["h"], max(bars[-1]["o"], bars[-1]["o"] + 0.25 * atr14)), 2)
+        orb_low = round(max(bars[-1]["l"], min(bars[-1]["o"], bars[-1]["o"] - 0.25 * atr14)), 2)
+        orb_date = bars[-1]["d"]
+
+    if c > orb_high:
+        orb_status = "ORB_BULL"
+        orb_dist_pct = round(((c - orb_high) / orb_high) * 100.0, 2) if orb_high else 0.0
+    elif c < orb_low:
+        orb_status = "ORB_BEAR"
+        orb_dist_pct = round(((c - orb_low) / orb_low) * 100.0, 2) if orb_low else 0.0
+    else:
+        orb_status = "INSIDE_ORB"
+        orb_dist_pct = 0.0
+
+    if orb_status == "ORB_BULL" and pd_status == "PDH_BREAKOUT":
+        orb_pd_conf = "ORB_PDH_BULL"
+    elif orb_status == "ORB_BEAR" and pd_status == "PDL_BREAKDOWN":
+        orb_pd_conf = "ORB_PDL_BEAR"
+    else:
+        orb_pd_conf = "NONE"
+
+    orb_pd = {
+        "orbHigh": orb_high,
+        "orbLow": orb_low,
+        "orbDate": orb_date,
+        "orbStatus": orb_status,
+        "orbDistPct": orb_dist_pct,
+        "pdh": pdh,
+        "pdl": pdl,
+        "pdStatus": pd_status,
+        "pdDistPct": pd_dist_pct,
+        "confluence": orb_pd_conf,
+    }
+
     record = {
         "symbol": symbol,
         "name": name,
@@ -1094,6 +1206,7 @@ def analyze_stock(symbol, tv_meta_map, nifty500_perf1m, nifty500_perf3m, sector_
         "atrPct": atr_pct,
         "supertrend": st_val,
         "supertrendBull": st_bull,
+        "orbPd": orb_pd,
         "sma": sma_eval,
         "ema": ema_eval,
     }
@@ -1126,7 +1239,18 @@ def compute_segment_breadth(stocks, segment_key):
     n = len(subset)
     if n == 0:
         return {}
-    out = {"count": n}
+    out = {
+        "count": n,
+        "orbPd": {
+            "orbBull": sum(1 for s in subset if s.get("orbPd", {}).get("orbStatus") == "ORB_BULL"),
+            "orbBear": sum(1 for s in subset if s.get("orbPd", {}).get("orbStatus") == "ORB_BEAR"),
+            "pdhBreakout": sum(1 for s in subset if s.get("orbPd", {}).get("pdStatus") == "PDH_BREAKOUT"),
+            "pdlBreakdown": sum(1 for s in subset if s.get("orbPd", {}).get("pdStatus") == "PDL_BREAKDOWN"),
+            "insidePd": sum(1 for s in subset if s.get("orbPd", {}).get("pdStatus") == "INSIDE_PD"),
+            "orbPdhBull": sum(1 for s in subset if s.get("orbPd", {}).get("confluence") == "ORB_PDH_BULL"),
+            "orbPdlBear": sum(1 for s in subset if s.get("orbPd", {}).get("confluence") == "ORB_PDL_BEAR"),
+        },
+    }
     for mode in ("sma", "ema"):
         above200 = sum(1 for s in subset if s[mode]["above200"])
         above50 = sum(1 for s in subset if s[mode]["above50"])
