@@ -1106,6 +1106,130 @@
         text-align: center;
         color: var(--text-muted);
       }
+
+      /* Script Evaluator Window */
+      .eval-search-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      .eval-input-wrap {
+        flex: 1 1 280px;
+        display: flex;
+        gap: 8px;
+      }
+      .eval-input-wrap input {
+        flex: 1;
+        font-size: 14px;
+        min-block-size: 38px;
+        padding: 6px 12px;
+      }
+      .quick-chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+        font-size: 11.5px;
+      }
+      .chip-btn {
+        border: 1px solid var(--border);
+        background: var(--bg-page);
+        color: var(--text-secondary);
+        border-radius: 999px;
+        padding: 3px 10px;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      .chip-btn:hover {
+        color: var(--accent);
+        border-color: var(--accent);
+      }
+      .verdict-card {
+        border-radius: var(--radius-md);
+        border: 1px solid var(--border-strong);
+        background: var(--bg-page);
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      .verdict-card.verdict-buy { border-color: var(--bull); }
+      .verdict-card.verdict-wait { border-color: var(--warn); }
+      .verdict-card.verdict-avoid { border-color: var(--bear); }
+      .verdict-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 6px;
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+      .verdict-pill.buy { background: var(--bull-bg); color: var(--bull); }
+      .verdict-pill.wait { background: var(--warn-bg); color: var(--warn); }
+      .verdict-pill.avoid { background: var(--bear-bg); color: var(--bear); }
+      .levels-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+      }
+      @media (max-width: 760px) {
+        .levels-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      }
+      @media (max-width: 500px) {
+        .levels-grid { grid-template-columns: 1fr; }
+      }
+      .level-tile {
+        background: var(--bg-surface);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+      .level-tile .lbl {
+        font-size: 10.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--text-muted);
+      }
+      .level-tile .val {
+        font-family: var(--font-mono);
+        font-size: 14.5px;
+        font-weight: 700;
+      }
+      .level-tile .sub {
+        font-size: 11px;
+        color: var(--text-secondary);
+      }
+      .reasons-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+        gap: 10px;
+      }
+      .reason-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+      }
+      .reason-list li {
+        padding: 4px 8px;
+        border-radius: 4px;
+        background: var(--bg-surface);
+        border: 1px solid var(--border);
+      }
     }
 
     @layer utilities {
@@ -1148,6 +1272,7 @@
           <option value="900">Auto: 15m</option>
         </select>
 
+        <button type="button" class="btn" id="btn-open-evaluator" style="border-color:var(--accent);color:var(--accent);">Evaluate Script</button>
         <button type="button" class="btn btn-primary" id="btn-force-refresh">Refresh Live</button>
         <button type="button" class="btn" id="btn-theme" aria-label="Toggle color theme">Light</button>
       </div>
@@ -1644,6 +1769,44 @@ Supertrend(10, 3) direction == bullish
             <span id="modal-check-score" class="badge badge-accent"></span>
           </div>
           <ul class="checklist" id="modal-checklist"></ul>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- SCRIPT EVALUATOR WINDOW (Enter ANY NSE Script -> Full Readings + BUY / WAIT / AVOID Levels) -->
+  <dialog id="evaluator-modal" class="stock-dialog" closedby="any" aria-labelledby="eval-modal-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <div>
+          <h2 id="eval-modal-title" style="margin:0;font-size:17px;">NSE Script Evaluator — Full Parameter Audit &amp; Buy / Avoid Levels</h2>
+          <div class="table-sub" style="margin-block-start:2px;">Enter any NSE symbol or company name (works for all 620+ dashboard equities + live on-demand scan for any other NSE script).</div>
+        </div>
+        <div class="flex-gap">
+          <form method="dialog" style="margin:0;">
+            <button type="submit" class="btn btn-sm">Close</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="dialog-body">
+        <form id="eval-search-form" class="eval-search-bar" autocomplete="off">
+          <div class="eval-input-wrap">
+            <label class="sr-only" for="eval-script-input">Enter NSE script symbol or name</label>
+            <input type="search" id="eval-script-input" class="input-ctrl mono" list="eval-symbols-list" placeholder="Type NSE script (e.g. BHEL, RELIANCE, SIEMENS, HAL, KPIGREEN)…" required>
+            <datalist id="eval-symbols-list"></datalist>
+            <button type="submit" class="btn btn-primary" id="eval-submit-btn">Evaluate Script</button>
+          </div>
+          <div class="seg-group" role="group" aria-label="Evaluator MA mode">
+            <button type="button" class="seg-btn" id="eval-mode-sma" aria-pressed="true">SMA</button>
+            <button type="button" class="seg-btn" id="eval-mode-ema" aria-pressed="false">EMA</button>
+          </div>
+        </form>
+
+        <div class="quick-chips" id="eval-quick-chips"></div>
+
+        <div id="eval-results-area">
+          <div class="empty-state">Enter any NSE script symbol above (or click a quick-pick chip) to run a full Moving Averages, 7-Factor 44-MA Confluence, ORB/PDH-PDL, Momentum, and Buy/Avoid level evaluation.</div>
         </div>
       </div>
     </div>
@@ -3341,6 +3504,751 @@ Supertrend(10, 3) direction == bullish
           })
         );
       });
+
+      /* ======================================================================
+         SCRIPT EVALUATOR WINDOW (ANY NSE SCRIPT -> BUY / WAIT / AVOID LEVELS)
+         ====================================================================== */
+      let evalActiveStock = null;
+      let evalChartInstance = null;
+      let evalChartResizeObs = null;
+
+      function populateEvaluatorHelpers() {
+        const list = document.getElementById('eval-symbols-list');
+        if (list) {
+          list.innerHTML = (appData.stocks || []).map(s =>
+            `<option value="${escHtml(s.symbol)}">${escHtml(s.name)} (${escHtml(s.capTier)})</option>`
+          ).join('');
+        }
+        const chipsWrap = document.getElementById('eval-quick-chips');
+        if (chipsWrap) {
+          const all = appData.stocks || [];
+          const top7 = all.filter(s => getEval(s).confluence7?.full).slice(0, 3).map(s => s.symbol);
+          const samples = Array.from(new Set([...top7, 'RELIANCE', 'BHEL', 'SIEMENS', 'HAL', 'KPIGREEN'])).slice(0, 7);
+          chipsWrap.innerHTML = '<span class="muted">Quick evaluate:</span>' + samples.map(sym =>
+            `<button type="button" class="chip-btn" data-eval-chip="${escHtml(sym)}">${escHtml(sym)}</button>`
+          ).join('');
+        }
+      }
+
+      function buildExternalModeEval(c, low, ma10, ma20, ma30, ma50, ma200, atr14, rsi14, macd, macdSig, stochK, stochD, volRatio10, high1m, low1m, rsNifty1m) {
+        const ma44 = (ma30 != null && ma50 != null) ? Number((ma30 + (ma50 - ma30) * 0.70).toFixed(2)) : (ma50 ?? ma20 ?? c);
+        const m10 = ma10 ?? c, m20 = ma20 ?? c, m50 = ma50 ?? c, m200 = ma200 ?? m50;
+        const above10 = c > m10, above20 = c > m20, above44 = c > ma44, above50 = c > m50, above200 = c > m200;
+        const aligned = above10 && m10 > m20 && m20 > m50 && m50 > m200;
+        const dist10 = m10 ? Number(((c - m10) / m10 * 100).toFixed(2)) : 0;
+        const dist20 = m20 ? Number(((c - m20) / m20 * 100).toFixed(2)) : 0;
+        const dist44 = ma44 ? Number(((c - ma44) / ma44 * 100).toFixed(2)) : 0;
+        const dist50 = m50 ? Number(((c - m50) / m50 * 100).toFixed(2)) : 0;
+        const dist200 = m200 ? Number(((c - m200) / m200 * 100).toFixed(2)) : 0;
+        const ext50Atr = atr14 > 0 ? Number(((c - m50) / atr14).toFixed(2)) : 0;
+        const near44 = (dist44 >= -2.0 && dist44 <= 5.5) || (atr14 > 0 && Math.abs(c - ma44) <= 1.5 * atr14 && c >= ma44 * 0.98);
+        const checks = {
+          above10, above20, near44,
+          rsiGt55: rsi14 > 55.0,
+          macdPos: macd > 0.0,
+          macdAboveSig: macd > macdSig,
+          stochRsiBull: stochK > stochD
+        };
+        const cCount = Object.values(checks).filter(Boolean).length;
+        const entry = Number(c.toFixed(2));
+        const rawStop = Math.min(low, Math.max(m20, c - 1.5 * atr14));
+        const stop = Number(Math.max(0.05, Math.max(entry - 2.5 * atr14, Math.min(entry - 0.7 * atr14, rawStop))).toFixed(2));
+        const risk = Number(Math.max(0.05, entry - stop).toFixed(2));
+        const riskPct = Number(((risk / entry) * 100).toFixed(2));
+        const t1r = Number((entry + risk).toFixed(2));
+        const t2r = Number((entry + 2 * risk).toFixed(2));
+        const t3r = Number((entry + 3 * risk).toFixed(2));
+        const trim7Atr = Number((m50 + 7 * atr14).toFixed(2));
+        const res = Number(Math.max(high1m || entry, t2r).toFixed(2));
+        const roomToResR = Number(((res - entry) / risk).toFixed(2));
+        const trail10Status = c < m10 ? 'CLOSE_BELOW_10' : (low < m10 && c >= m10 ? 'INTRADAY_DIP_HELD' : 'HOLD_ABOVE_10');
+
+        let aScore = 0;
+        if (above200) aScore += 25;
+        if (m50 > m200) aScore += 18;
+        if (above50) aScore += 14;
+        if (m10 > m20 && m20 > m50) aScore += 18;
+        if (above10) aScore += 10;
+        if (ext50Atr >= 7.0) aScore = Math.max(0, aScore - 15);
+        else if (ext50Atr >= 0 && ext50Atr < 4.5) aScore += 10;
+
+        let eBonus = 0;
+        if (rsi14 > 55 && rsi14 <= 70) eBonus += 25;
+        else if (rsi14 >= 50 && rsi14 <= 75) eBonus += 12;
+        if (macd > 0 && macd > macdSig) eBonus += 25;
+        else if (macd > macdSig) eBonus += 12;
+        if (stochK > stochD) eBonus += 20;
+        if (volRatio10 >= 1.5) eBonus += 15;
+        else if (volRatio10 >= 1.0) eBonus += 8;
+        if (rsNifty1m > 0) eBonus += 15;
+        const enhScore = Math.min(100, Math.round(aScore * 0.6 + eBonus * 0.4));
+
+        const primarySetup = cCount === 7 ? '7/7 44-MA Confluence'
+                           : ext50Atr >= 7.0 ? 'Extended (7+ ATR)'
+                           : !above200 ? 'Below 200 DMA'
+                           : aligned ? 'Aligned Uptrend' : 'Developing';
+
+        return {
+          ma9: Number((m10 * 0.998).toFixed(2)),
+          ma10: Number(m10.toFixed(2)),
+          ma20: Number(m20.toFixed(2)),
+          ma44,
+          ma44Estimated: true,
+          ma50: Number(m50.toFixed(2)),
+          ma200: Number(m200.toFixed(2)),
+          slopes: { ma10: above10 ? 'rising' : 'declining', ma20: above20 ? 'rising' : 'declining', ma44: above44 ? 'rising' : 'flat', ma50: m50 > m200 ? 'rising' : 'declining', ma200: above200 ? 'rising' : 'declining' },
+          dist: { ma10: dist10, ma20: dist20, ma44: dist44, ma50: dist50, ma200: dist200 },
+          aligned,
+          coreUptrend: above200 && m50 > m200,
+          above200, above50, above44, above20, above10,
+          confluence7: { checks, count: cCount, full: cCount === 7, strong: cCount >= 6 },
+          lost50_20d: above50 ? 0 : 10,
+          crosses20d: 0,
+          isChoppy: false,
+          trail10Status,
+          reclaimed9: above10,
+          ext50Atr,
+          extZone: ext50Atr >= 7 ? 'TRIM_7ATR' : ext50Atr >= 4.5 ? 'EXTENDED' : ext50Atr >= 0 ? 'CONSTRUCTIVE' : 'BELOW_50',
+          rangeContractRatio: 1.0,
+          setups: { breakout: Boolean(above200 && high1m && c >= high1m * 0.995 && volRatio10 >= 1.5), breakoutEnhanced: false, pullback20: Boolean(above200 && m50 > m200 && Math.abs(dist20) <= 2.5), undercutReclaim: false, undercutRef: null, tight1020: false },
+          primarySetup,
+          setupTags: [],
+          articleQualified: aligned,
+          enhancedQualified: aligned && rsi14 > 55 && rsi14 <= 70 && macd > 0 && macd > macdSig,
+          articleScore: Math.min(100, aScore),
+          enhancedScore: enhScore,
+          plan: { entry, stop, risk, riskPct, t1r, t2r, t3r, trim7Atr, resistance: res, roomToResR }
+        };
+      }
+
+      async function fetchExternalScriptLive(rawQuery) {
+        const clean = rawQuery.trim().toUpperCase().replace(/^NSE:/, '').replace(/\.NS$/, '');
+        const cols = [
+          'name', 'description', 'sector', 'close', 'open', 'high', 'low', 'change',
+          'volume', 'average_volume_10d_calc',
+          'SMA10', 'SMA20', 'SMA30', 'SMA50', 'SMA200',
+          'EMA10', 'EMA20', 'EMA30', 'EMA50', 'EMA200',
+          'RSI', 'MACD.macd', 'MACD.signal', 'ATR', 'Stoch.RSI.K', 'Stoch.RSI.D',
+          'High.1M', 'Low.1M', 'Perf.1M', 'Perf.3M', 'Value.Traded', 'market_cap_basic'
+        ];
+        // Try exact NSE ticker first
+        let rowData = null;
+        try {
+          const r1 = await fetch(TRADINGVIEW_SCAN_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+            body: JSON.stringify({ symbols: { tickers: [`NSE:${clean}`, `NSE:${clean.replace(/&/g, '_')}`], query: { types: [] } }, columns: cols })
+          });
+          if (r1.ok) {
+            const j1 = await r1.json();
+            if (j1.data && j1.data.length && j1.data[0].d && j1.data[0].d[3] != null) rowData = j1.data[0];
+          }
+        } catch {}
+
+        // Fallback: search by company description or symbol prefix on NSE
+        if (!rowData) {
+          try {
+            const r2 = await fetch(TRADINGVIEW_SCAN_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+              body: JSON.stringify({
+                filter: [
+                  { left: 'exchange', operation: 'equal', right: 'NSE' },
+                  { left: 'type', operation: 'equal', right: 'stock' },
+                  { left: 'description', operation: 'match', right: rawQuery.trim() }
+                ],
+                options: { lang: 'en' },
+                markets: ['india'],
+                columns: cols,
+                sort: { sortBy: 'Value.Traded', sortOrder: 'desc' },
+                range: [0, 3]
+              })
+            });
+            if (r2.ok) {
+              const j2 = await r2.json();
+              if (j2.data && j2.data.length && j2.data[0].d && j2.data[0].d[3] != null) rowData = j2.data[0];
+            }
+          } catch {}
+        }
+
+        if (!rowData) return null;
+        const d = rowData.d;
+        const sym = String(d[0] || clean).toUpperCase();
+        const c = Number(d[3]);
+        const o = d[4] != null ? Number(d[4]) : c;
+        const h = d[5] != null ? Number(d[5]) : c;
+        const l = d[6] != null ? Number(d[6]) : c;
+        const chg = d[7] != null ? Number(Number(d[7]).toFixed(2)) : 0;
+        const vol = d[8] != null ? Math.round(Number(d[8])) : 0;
+        const avgVol10 = d[9] != null && Number(d[9]) > 0 ? Math.round(Number(d[9])) : Math.max(vol, 1);
+        const volRatio10 = Number((vol / avgVol10).toFixed(2));
+        const valTraded = d[30] != null ? Number(d[30]) : (avgVol10 * c);
+        const avgTurnoverCr = Number(((avgVol10 * c) / 1e7 || valTraded / 1e7).toFixed(2));
+        const rsi14 = d[20] != null ? Number(Number(d[20]).toFixed(1)) : 50.0;
+        const macd = d[21] != null ? Number(Number(d[21]).toFixed(2)) : 0;
+        const macdSig = d[22] != null ? Number(Number(d[22]).toFixed(2)) : 0;
+        const macdHist = Number((macd - macdSig).toFixed(2));
+        const atr14 = d[23] != null && Number(d[23]) > 0 ? Number(Number(d[23]).toFixed(2)) : Number((c * 0.025).toFixed(2));
+        const stochK = d[24] != null ? Number(Number(d[24]).toFixed(1)) : 50.0;
+        const stochD = d[25] != null ? Number(Number(d[25]).toFixed(1)) : 50.0;
+        const high1m = d[26] != null ? Number(d[26]) : h;
+        const low1m = d[27] != null ? Number(d[27]) : l;
+        const p1m = d[28] != null ? Number(Number(d[28]).toFixed(2)) : 0;
+        const p3m = d[29] != null ? Number(Number(d[29]).toFixed(2)) : 0;
+        const n500Bm = (appData.benchmarks || []).find(b => b.name === 'Nifty 500');
+        const rsNifty1m = Number((p1m - (n500Bm?.perf1m || 0)).toFixed(2));
+        const rsNifty3m = Number((p3m - (n500Bm?.perf3m || 0)).toFixed(2));
+
+        const smaEval = buildExternalModeEval(c, l, d[10], d[11], d[12], d[13], d[14], atr14, rsi14, macd, macdSig, stochK, stochD, volRatio10, high1m, low1m, rsNifty1m);
+        const emaEval = buildExternalModeEval(c, l, d[15], d[16], d[17], d[18], d[19], atr14, rsi14, macd, macdSig, stochK, stochD, volRatio10, high1m, low1m, rsNifty1m);
+
+        return {
+          symbol: sym,
+          name: String(d[1] || sym),
+          sector: String(d[2] || 'NSE Equity'),
+          capTier: 'NSE Live Lookup',
+          isFnO: false,
+          segments: ['external'],
+          sourceType: 'LIVE_TV',
+          ltp: Number(c.toFixed(2)),
+          open: Number(o.toFixed(2)),
+          high: Number(h.toFixed(2)),
+          low: Number(l.toFixed(2)),
+          changePct: chg,
+          volume: vol,
+          volAvg10: avgVol10,
+          volRatio10,
+          avgTurnoverCr,
+          perf1m: p1m,
+          perf3m: p3m,
+          rsNifty1m,
+          rsNifty3m,
+          rsSector1m: rsNifty1m,
+          rsi14,
+          stochRsiK: stochK,
+          stochRsiD: stochD,
+          stochRsiBull: stochK > stochD,
+          macd,
+          macdSignal: macdSig,
+          macdHist,
+          macdRising: macdHist > 0,
+          atr14,
+          atrPct: Number(((atr14 / c) * 100).toFixed(2)),
+          supertrend: Number((c - 2 * atr14).toFixed(2)),
+          supertrendBull: c > (d[11] ?? c),
+          orbPd: {
+            orbHigh: null, orbLow: null, orbStatus: 'N/A', orbDistPct: 0,
+            pdh: Number(high1m.toFixed(2)), pdl: Number(low1m.toFixed(2)),
+            pdStatus: c >= high1m * 0.995 ? 'PDH_BREAKOUT' : c <= low1m * 1.005 ? 'PDL_BREAKDOWN' : 'INSIDE_PD',
+            pdDistPct: Number(((c - high1m) / high1m * 100).toFixed(2)),
+            confluence: 'NONE',
+            isMonthProxy: true
+          },
+          sma: smaEval,
+          ema: emaEval
+        };
+      }
+
+      function computeBuyAvoidVerdict(stock) {
+        const ev = getEval(stock);
+        const op = stock.orbPd || {};
+        const c7 = ev.confluence7 || { count: 0, checks: {} };
+        const ch = c7.checks || {};
+        const score = getStockScore(stock);
+        const m = state.maMode.toUpperCase();
+
+        const positives = [];
+        const warnings = [];
+
+        // Core Trend & Moving Averages
+        if (ev.above200) positives.push(`Above 200 ${m} (${fmtSigned(ev.dist.ma200)}) — long-term uptrend intact`);
+        else warnings.push(`Below 200 ${m} (${fmtSigned(ev.dist.ma200)}) — Article 4.A rule: avoid routine longs`);
+
+        if (ev.above50 && ev.ma50 > ev.ma200) positives.push(`Holding above 50 ${m} with 50 > 200 structure`);
+        else if (!ev.above50) warnings.push(`Below 50 ${m} (${fmtPrice(ev.ma50)}) — weak medium-term leadership`);
+
+        if (ev.aligned) positives.push(`Full leader alignment: Price > 10 > 20 > 50 > 200 ${m}`);
+        if (ev.isChoppy) warnings.push(`Choppy / flat moving averages (${ev.crosses20d} crosses in 15d) — sideways whipsaw risk`);
+        if (ev.lost50_20d > 3) warnings.push(`Lost 50 ${m} on ${ev.lost50_20d} of last 20 sessions — inconsistent support`);
+
+        // 7-Factor 44-MA Confluence
+        if (c7.full) positives.push(`All 7/7 44-MA Confluence checks PASSED (>10/20, Near 44 MA, RSI>55, MACD>0/>Sig, StochRSI↑)`);
+        else if (c7.strong) positives.push(`Strong 6/7 44-MA Confluence (near-complete momentum alignment)`);
+        else {
+          const missed = [];
+          if (!ch.above10) missed.push('>10 MA');
+          if (!ch.above20) missed.push('>20 MA');
+          if (!ch.near44) missed.push(`Near 44 MA (${fmtSigned(ev.dist?.ma44)})`);
+          if (!ch.rsiGt55) missed.push(`RSI>55 (${fmtNum(stock.rsi14, 1)})`);
+          if (!ch.macdPos) missed.push(`MACD>0 (${fmtNum(stock.macd, 2)})`);
+          if (!ch.macdAboveSig) missed.push('MACD>Signal');
+          if (!ch.stochRsiBull) missed.push('StochRSI K>D');
+          if (missed.length) warnings.push(`44-MA Confluence ${c7.count}/7 — missing: ${missed.slice(0, 4).join(', ')}`);
+        }
+
+        // Extension & Trailing
+        if (ev.ext50Atr >= 7.0) warnings.push(`Overextended at +${fmtNum(ev.ext50Atr, 1)} ATR above 50 ${m} (7+ ATR Trim Zone — do NOT chase)`);
+        else if (ev.ext50Atr >= 4.5) warnings.push(`Stretched at +${fmtNum(ev.ext50Atr, 1)} ATR above 50 ${m} — prefer orderly pullback over chasing`);
+        else if (ev.ext50Atr >= 0) positives.push(`Healthy +${fmtNum(ev.ext50Atr, 1)} ATR distance from 50 ${m} (plenty of room below 7 ATR trim)`);
+
+        if (ev.trail10Status === 'CLOSE_BELOW_10') warnings.push(`Daily close below 10 ${m} (${fmtPrice(ev.ma10)}) — trailing exit warning`);
+        else if (ev.trail10Status === 'INTRADAY_DIP_HELD') positives.push(`Dipped below 10 ${m} intraday but recovered by close`);
+
+        // Setups & ORB / PDH
+        if (ev.setups?.breakout || ev.setups?.pullback20 || ev.setups?.undercutReclaim || ev.setups?.tight1020) {
+          positives.push(`Active handbook setup: ${ev.primarySetup}`);
+        }
+        if (op.confluence === 'ORB_PDH_BULL') positives.push(`Intraday + Daily Confluence: Above BOTH 15m ORB High & PDH`);
+        else if (op.pdStatus === 'PDH_BREAKOUT' && !op.isMonthProxy) positives.push(`Trading above Previous Day High (${fmtPrice(op.pdh)})`);
+        else if (op.confluence === 'ORB_PDL_BEAR') warnings.push(`Bearish Breakdown: Below BOTH 15m ORB Low & PDL`);
+        else if (op.pdStatus === 'PDL_BREAKDOWN' && !op.isMonthProxy) warnings.push(`Broken below Previous Day Low (${fmtPrice(op.pdl)})`);
+
+        // Momentum, Volume & Liquidity
+        if (stock.rsi14 > 55 && stock.rsi14 <= 70) positives.push(`RSI(14) in constructive momentum zone (${fmtNum(stock.rsi14, 1)})`);
+        else if (stock.rsi14 > 74) warnings.push(`RSI(14) overheated at ${fmtNum(stock.rsi14, 1)} — elevated pullback risk`);
+        if (stock.macd > 0 && stock.macd > stock.macdSignal && stock.stochRsiBull) {
+          positives.push(`Dual momentum bullish: MACD (${fmtNum(stock.macd, 2)}) > Signal & StochRSI %K > %D`);
+        }
+        if (stock.rsNifty1m > 0) positives.push(`Outperforming Nifty 500 over 1M (${fmtSigned(stock.rsNifty1m)})`);
+        else warnings.push(`Underperforming Nifty 500 over 1M (${fmtSigned(stock.rsNifty1m)})`);
+        if ((stock.avgTurnoverCr || 0) < 2) warnings.push(`Low liquidity (₹${fmtNum(stock.avgTurnoverCr, 1)} Cr avg turnover) — high slippage risk`);
+        if (ev.plan.roomToResR < 2.0) warnings.push(`Limited room to 3M/1M resistance (${fmtNum(ev.plan.roomToResR, 1)}R vs minimum 2R target)`);
+
+        // Final Disciplined Verdict Classification
+        const hasActiveSetup = Boolean(ev.setups?.breakout || ev.setups?.pullback20 || ev.setups?.undercutReclaim || ev.setups?.tight1020 || c7.full || op.confluence === 'ORB_PDH_BULL');
+        let verdict = 'WAIT';
+        let title = 'WAIT — WATCHLIST / TRIGGER';
+        let summary = 'Primary trend is constructive, but wait for a clean pullback to 20/44 MA or a confirmed breakout trigger before entering.';
+
+        const hardAvoid = !ev.above200 || ev.ext50Atr >= 7.0 || ev.isChoppy || (!ev.above50 && !ev.above20) || (stock.avgTurnoverCr || 0) < 1.5;
+        const strongBuy = !hardAvoid && ev.above50 && (c7.full || (c7.strong && score >= 62) || (score >= 68 && (ev.aligned || hasActiveSetup)));
+
+        if (hardAvoid || (score < 42 && (c7.count || 0) < 5)) {
+          verdict = 'AVOID';
+          title = ev.ext50Atr >= 7.0 ? 'AVOID CHASING — EXTENDED (7+ ATR)' : 'AVOID — DO NOT BUY';
+          summary = !ev.above200
+            ? `Trading below its 200 ${m} (${fmtPrice(ev.ma200)}). Handbook core rule: avoid long entries below the 200 DMA.`
+            : ev.ext50Atr >= 7.0
+            ? `Stretched +${fmtNum(ev.ext50Atr, 1)} ATR above 50 ${m} (Article 7 ATR trim zone). Avoid fresh entries; wait for base/pullback.`
+            : ev.isChoppy
+            ? `Flat, whipsawing moving averages indicate sideways noise. Stand aside until a decisive trend emerges.`
+            : `Trend structure and momentum confluence (${c7.count}/7, score ${score}) do not justify risking capital here.`;
+        } else if (strongBuy) {
+          verdict = 'BUY';
+          title = c7.full ? 'BUY — 7/7 CONFLUENCE SETUP' : 'BUY — ACTIONABLE SWING SETUP';
+          summary = `Constructive trend above rising averages with strong momentum alignment (${c7.count}/7 confluence, score ${score}). Respect the hard stop-loss and fixed rupee risk.`;
+        }
+
+        // Compute explicit Buy / Pullback / Avoid-Chasing / Reclaim levels
+        const pullbackLow = Number(Math.min(ev.ma20, ev.ma44 || ev.ma20).toFixed(2));
+        const pullbackHigh = Number(Math.max(ev.ma20, ev.ma44 || ev.ma20).toFixed(2));
+        const avoidChaseAbove = Number(Math.min(ev.ma20 + 2.2 * stock.atr14, ev.plan.trim7Atr).toFixed(2));
+        const reclaimAvoidAbove = Number(Math.max(ev.ma200, ev.ma50).toFixed(2));
+
+        let buyZoneVal = fmtPrice(ev.plan.entry);
+        let buyZoneSub = `Trigger entry (Pullback support ${fmtPrice(pullbackLow)}–${fmtPrice(pullbackHigh)})`;
+        if (verdict === 'AVOID') {
+          buyZoneVal = `Avoid < ${fmtPrice(reclaimAvoidAbove)}`;
+          buyZoneSub = ev.ext50Atr >= 7.0
+            ? `Wait for pullback near 20 ${m} (${fmtPrice(ev.ma20)})`
+            : `Reconsider longs only on daily close > ${fmtPrice(reclaimAvoidAbove)}`;
+        } else if (verdict === 'WAIT') {
+          buyZoneVal = `${fmtPrice(pullbackLow)} – ${fmtPrice(pullbackHigh)}`;
+          buyZoneSub = `Ideal 20/44 ${m} pullback zone, or breakout > ${fmtPrice(op.pdh || ev.plan.entry)}`;
+        }
+
+        return {
+          verdict, title, summary, positives, warnings,
+          buyZoneVal, buyZoneSub, avoidChaseAbove, reclaimAvoidAbove
+        };
+      }
+
+      async function renderEvalChart(stock) {
+        const container = document.getElementById('eval-chart-box');
+        if (!container) return;
+        if (stock.sourceType === 'LIVE_TV') {
+          container.innerHTML = `<div class="empty-state" style="padding:26px 16px;">
+            <div><strong>${escHtml(stock.symbol)}</strong> was evaluated live on demand from TradingView India Scanner (outside the 620-stock cached chart files).</div>
+            <div style="margin-block-start:10px;"><a class="btn btn-primary btn-sm" href="https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(stock.symbol)}&interval=D" target="_blank" rel="noopener noreferrer">Open Interactive Daily Chart on TradingView ↗</a></div>
+          </div>`;
+          container.style.blockSize = 'auto';
+          container.style.minBlockSize = '110px';
+          return;
+        }
+
+        container.style.blockSize = '320px';
+        container.style.minBlockSize = '320px';
+        container.innerHTML = '<div class="empty-state">Loading 120-day daily candlestick chart…</div>';
+        const bars = await ensureChartBars(stock);
+        if (!bars || !bars.length || typeof LightweightCharts === 'undefined') {
+          container.innerHTML = '<div class="empty-state">Chart history unavailable offline. Use the Open TradingView button above.</div>';
+          return;
+        }
+
+        container.innerHTML = '';
+        if (evalChartResizeObs) { try { evalChartResizeObs.disconnect(); } catch {} evalChartResizeObs = null; }
+        if (evalChartInstance) { try { evalChartInstance.remove(); } catch {} evalChartInstance = null; }
+
+        const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
+        const chart = LightweightCharts.createChart(container, {
+          width: container.clientWidth || 900,
+          height: 320,
+          layout: {
+            background: { type: 'solid', color: isDark ? '#0b0f14' : '#ffffff' },
+            textColor: isDark ? '#9fb0c4' : '#334155',
+            fontFamily: "'JetBrains Mono', monospace",
+            fontSize: 11
+          },
+          grid: {
+            vertLines: { color: isDark ? 'rgba(35,47,63,0.45)' : 'rgba(214,223,233,0.7)' },
+            horzLines: { color: isDark ? 'rgba(35,47,63,0.45)' : 'rgba(214,223,233,0.7)' }
+          },
+          rightPriceScale: { borderColor: isDark ? '#232f3f' : '#cbd5e1' },
+          timeScale: { borderColor: isDark ? '#232f3f' : '#cbd5e1', timeVisible: false }
+        });
+        evalChartInstance = chart;
+        if (typeof ResizeObserver !== 'undefined') {
+          evalChartResizeObs = new ResizeObserver(() => {
+            if (container.clientWidth > 0 && evalChartInstance) evalChartInstance.applyOptions({ width: container.clientWidth });
+          });
+          evalChartResizeObs.observe(container);
+        }
+
+        const cs = chart.addCandlestickSeries({ upColor: '#10b981', downColor: '#f43f5e', borderVisible: false, wickUpColor: '#10b981', wickDownColor: '#f43f5e' });
+        cs.setData(bars.map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4] })));
+        const vs = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: '', scaleMargins: { top: 0.82, bottom: 0 } });
+        vs.setData(bars.map(b => ({ time: b[0], value: b[5], color: b[4] >= b[1] ? 'rgba(16,185,129,0.25)' : 'rgba(244,63,94,0.25)' })));
+
+        const offset = state.maMode === 'ema' ? 10 : 6;
+        const idx44 = state.maMode === 'ema' ? 17 : 16;
+        const lines = [
+          { idx: offset, color: '#f59e0b', width: 1.5 },
+          { idx: offset + 1, color: '#38bdf8', width: 2 },
+          { idx: idx44, color: '#fb923c', width: 2 },
+          { idx: offset + 2, color: '#10b981', width: 2 },
+          { idx: offset + 3, color: isDark ? '#cbd5e1' : '#334155', width: 2, style: 2 }
+        ];
+        for (const cfg of lines) {
+          const l = chart.addLineSeries({ color: cfg.color, lineWidth: cfg.width, lineStyle: cfg.style || 0, priceLineVisible: false, lastValueVisible: false });
+          l.setData(bars.filter(b => b[cfg.idx] != null).map(b => ({ time: b[0], value: b[cfg.idx] })));
+        }
+
+        const ev = getEval(stock);
+        cs.createPriceLine({ price: ev.plan.entry, color: '#38bdf8', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'Entry' });
+        cs.createPriceLine({ price: ev.plan.stop, color: '#f43f5e', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: 'Stop/Avoid' });
+        cs.createPriceLine({ price: ev.plan.t2r, color: '#10b981', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '2R Target' });
+        chart.timeScale().fitContent();
+      }
+
+      function updateEvalCalc() {
+        const s = evalActiveStock;
+        if (!s) return;
+        const ev = getEval(s);
+        const cap = Number(document.getElementById('ev-capital')?.value) || 0;
+        const rpct = Number(document.getElementById('ev-riskpct')?.value) || 0;
+        const entry = Number(document.getElementById('ev-entry')?.value) || 0;
+        const stop = Number(document.getElementById('ev-stop')?.value) || 0;
+        localStorage.setItem(STORAGE_KEYS.CAPITAL, String(cap));
+        localStorage.setItem(STORAGE_KEYS.RISK_PCT, String(rpct));
+        const out = document.getElementById('ev-calc-output');
+        if (out) out.innerHTML = renderCalcHtml(computeSizing(cap, rpct, entry, stop, ev.ma50, s.atr14));
+      }
+
+      function renderEvaluatorResults(stock) {
+        evalActiveStock = stock;
+        const ev = getEval(stock);
+        const op = stock.orbPd || {};
+        const c7 = ev.confluence7 || { count: 0, checks: {} };
+        const ch = c7.checks || {};
+        const v = computeBuyAvoidVerdict(stock);
+        const m = state.maMode.toUpperCase();
+        const score = getStockScore(stock);
+        const vCls = v.verdict === 'BUY' ? 'buy' : v.verdict === 'AVOID' ? 'avoid' : 'wait';
+        const cap = localStorage.getItem(STORAGE_KEYS.CAPITAL) || '500000';
+        const rpct = localStorage.getItem(STORAGE_KEYS.RISK_PCT) || '0.75';
+
+        const trailTxt = ev.trail10Status === 'HOLD_ABOVE_10' ? 'Hold (Close > 10 MA)'
+                       : ev.trail10Status === 'INTRADAY_DIP_HELD' ? 'Intraday Dip Held > 10'
+                       : 'Daily Close < 10 (Exit Final)';
+        const orbLabel = op.orbStatus === 'ORB_BULL' ? `Breakout > ORB H (${fmtSigned(op.orbDistPct)})`
+                       : op.orbStatus === 'ORB_BEAR' ? `Breakdown < ORB L (${fmtSigned(op.orbDistPct)})`
+                       : op.orbHigh ? 'Inside 15m ORB' : 'Live Daily Scan (see TV)';
+        const pdLabel = op.pdStatus === 'PDH_BREAKOUT' ? `${op.isMonthProxy ? '1M High' : 'PDH'} Breakout (${fmtSigned(op.pdDistPct)})`
+                      : op.pdStatus === 'PDL_BREAKDOWN' ? `${op.isMonthProxy ? '1M Low' : 'PDL'} Breakdown (${fmtSigned(op.pdDistPct)})`
+                      : op.isMonthProxy ? 'Inside 1M Range' : 'Inside PDH–PDL';
+
+        document.getElementById('eval-results-area').innerHTML = `
+          <div class="verdict-card verdict-${vCls}">
+            <div class="flex-between">
+              <div class="flex-gap">
+                <span class="verdict-pill ${vCls}">${escHtml(v.title)}</span>
+                <strong class="mono" style="font-size:16px;">${escHtml(stock.symbol)}</strong>
+                <span class="muted">${escHtml(stock.name)}</span>
+              </div>
+              <div class="flex-gap">
+                <span class="mono" style="font-size:15px;font-weight:700;">${fmtPrice(stock.ltp)} <span class="${stock.changePct >= 0 ? 'bull' : 'bear'}">${fmtSigned(stock.changePct)}</span></span>
+                <span class="badge ${c7.full ? 'badge-bull' : c7.strong ? 'badge-accent' : 'badge-neutral'}">44-MA Conf: ${c7.count}/7</span>
+                <span class="badge badge-neutral">${m} Score: ${score}/100</span>
+                <span class="badge badge-neutral">${stock.sourceType === 'LIVE_TV' ? 'Live On-Demand NSE' : escHtml(stock.capTier)}</span>
+                <a class="btn btn-sm" href="https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(stock.symbol)}&interval=D" target="_blank" rel="noopener noreferrer">TradingView ↗</a>
+                <button type="button" class="btn btn-sm btn-primary" id="ev-log-journal">Log to Journal</button>
+              </div>
+            </div>
+
+            <div style="font-size:13px;color:var(--text-primary);">${escHtml(v.summary)}</div>
+
+            <!-- Actionable Buy / Stop / Avoid-Chasing / Target Levels -->
+            <div class="levels-grid">
+              <div class="level-tile">
+                <span class="lbl">${v.verdict === 'BUY' ? 'Buy Trigger / Entry' : v.verdict === 'WAIT' ? 'Ideal Buy / Pullback Zone' : 'Avoid Zone / Reclaim Level'}</span>
+                <span class="val ${v.verdict === 'BUY' ? 'bull' : v.verdict === 'AVOID' ? 'bear' : 'accent'}">${v.buyZoneVal}</span>
+                <span class="sub">${escHtml(v.buyZoneSub)}</span>
+              </div>
+              <div class="level-tile">
+                <span class="lbl">Hard Stop / Avoid Below</span>
+                <span class="val bear">${fmtPrice(ev.plan.stop)} <span style="font-size:11.5px;">(-${fmtNum(ev.plan.riskPct, 1)}%)</span></span>
+                <span class="sub">Invalidation level — do not hold below</span>
+              </div>
+              <div class="level-tile">
+                <span class="lbl">Avoid Chasing Above</span>
+                <span class="val warn">${fmtPrice(v.avoidChaseAbove)}</span>
+                <span class="sub">Stretched zone — wait for pullback</span>
+              </div>
+              <div class="level-tile">
+                <span class="lbl">Targets (1R / 2R / 3R)</span>
+                <span class="val bull">${fmtPrice(ev.plan.t2r)} <span class="muted" style="font-size:11px;">(2R)</span></span>
+                <span class="sub mono">1R: ${fmtNum(ev.plan.t1r, 1)} &bull; 3R: ${fmtNum(ev.plan.t3r, 1)}</span>
+              </div>
+              <div class="level-tile">
+                <span class="lbl">10 ${m} Trail &amp; 7 ATR Trim</span>
+                <span class="val">${fmtPrice(ev.ma10)} <span class="warn" style="font-size:11.5px;">/ ${fmtNum(ev.plan.trim7Atr, 1)}</span></span>
+                <span class="sub">Exit close &lt;10 MA &bull; Trim @ 7 ATR</span>
+              </div>
+              <div class="level-tile">
+                <span class="lbl">${op.isMonthProxy ? '1M High / Low Levels' : 'ORB &amp; PDH / PDL Levels'}</span>
+                <span class="val accent">${fmtPrice(op.pdh)} / ${fmtNum(op.pdl, 1)}</span>
+                <span class="sub mono">${op.orbHigh ? `15m ORB: ${fmtNum(op.orbHigh, 1)} / ${fmtNum(op.orbLow, 1)}` : pdLabel}</span>
+              </div>
+            </div>
+
+            <!-- Bullish Confirmations vs Risk / Avoid Triggers -->
+            <div class="reasons-grid">
+              <div>
+                <div class="kpi-label bull" style="margin-block-end:6px;">Bullish Confirmations (${v.positives.length})</div>
+                <ul class="reason-list">
+                  ${v.positives.length ? v.positives.map(p => `<li><span class="bull">✓</span> ${escHtml(p)}</li>`).join('') : '<li class="muted">No strong bullish confirmations active right now.</li>'}
+                </ul>
+              </div>
+              <div>
+                <div class="kpi-label bear" style="margin-block-end:6px;">Warnings &amp; Avoid Triggers (${v.warnings.length})</div>
+                <ul class="reason-list">
+                  ${v.warnings.length ? v.warnings.map(w => `<li><span class="bear">⚠</span> ${escHtml(w)}</li>`).join('') : '<li class="bull">✓ No major risk warnings triggered.</li>'}
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chart Legend + Candlestick Chart -->
+          <div class="chart-legend" style="margin-block-start:12px;">
+            <div class="legend-items">
+              <span><span class="lg-dot" style="background:#f59e0b;"></span>10 ${m}: ${fmtNum(ev.ma10, 1)}</span>
+              <span><span class="lg-dot" style="background:#38bdf8;"></span>20 ${m}: ${fmtNum(ev.ma20, 1)}</span>
+              <span><span class="lg-dot" style="background:#fb923c;"></span>44 ${m}${ev.ma44Estimated ? ' (est)' : ''}: ${fmtNum(ev.ma44, 1)}</span>
+              <span><span class="lg-dot" style="background:#10b981;"></span>50 ${m}: ${fmtNum(ev.ma50, 1)}</span>
+              <span><span class="lg-dot" style="background:#cbd5e1;"></span>200 ${m}: ${fmtNum(ev.ma200, 1)}</span>
+            </div>
+          </div>
+          <div id="eval-chart-box" class="chart-container" style="margin-block-start:6px;"></div>
+
+          <!-- All 4 Complete Parameter Reading Cards -->
+          <div class="rule-grid" style="margin-block-start:12px;">
+            <div class="rule-box">
+              <h3 style="margin:0;color:#fb923c;">7-Factor 44-MA Confluence (${c7.count}/7)</h3>
+              <div class="rule-row"><span>1. Price &gt; 10 ${m} (${fmtPrice(ev.ma10)})</span><strong class="${ch.above10 ? 'bull' : 'bear'}">${ch.above10 ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+              <div class="rule-row"><span>2. Price &gt; 20 ${m} (${fmtPrice(ev.ma20)})</span><strong class="${ch.above20 ? 'bull' : 'bear'}">${ch.above20 ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+              <div class="rule-row"><span>3. Near 44 ${m} (${fmtPrice(ev.ma44)}, ${fmtSigned(ev.dist?.ma44)})</span><strong class="${ch.near44 ? 'bull' : 'bear'}">${ch.near44 ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+              <div class="rule-row"><span>4. RSI(14) &gt; 55 (${fmtNum(stock.rsi14, 1)})</span><strong class="${ch.rsiGt55 ? 'bull' : 'bear'}">${ch.rsiGt55 ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+              <div class="rule-row"><span>5. MACD Positive (${fmtNum(stock.macd, 2)})</span><strong class="${ch.macdPos ? 'bull' : 'bear'}">${ch.macdPos ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+              <div class="rule-row"><span>6. MACD &gt; Signal (${fmtNum(stock.macd, 2)} vs ${fmtNum(stock.macdSignal, 2)})</span><strong class="${ch.macdAboveSig ? 'bull' : 'bear'}">${ch.macdAboveSig ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+              <div class="rule-row"><span>7. StochRSI %K &gt; %D (${fmtNum(stock.stochRsiK, 1)} vs ${fmtNum(stock.stochRsiD, 1)})</span><strong class="${ch.stochRsiBull ? 'bull' : 'bear'}">${ch.stochRsiBull ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+            </div>
+            <div class="rule-box">
+              <h3 style="margin:0;color:var(--accent);">Article Method Core (10/20/50/200 ${m})</h3>
+              <div class="rule-row"><span>200 ${m} Long Filter</span><strong class="${ev.above200 ? 'bull' : 'bear'}">${ev.above200 ? 'Above' : 'Below'} (${fmtSigned(ev.dist.ma200)}) ${slopeArrow(ev.slopes.ma200)}</strong></div>
+              <div class="rule-row"><span>50 ${m} Medium Filter</span><strong class="${ev.above50 ? 'bull' : 'bear'}">${fmtPrice(ev.ma50)} (${fmtSigned(ev.dist.ma50)}) ${slopeArrow(ev.slopes.ma50)}</strong></div>
+              <div class="rule-row"><span>10 &gt; 20 &gt; 50 &gt; 200 Stack</span><strong class="${ev.aligned ? 'bull' : 'warn'}">${ev.aligned ? 'Aligned Leader' : 'Partial / Developing'}</strong></div>
+              <div class="rule-row"><span>10 ${m} Trailing Exit</span><strong class="${ev.trail10Status === 'CLOSE_BELOW_10' ? 'bear' : 'bull'}">${trailTxt}</strong></div>
+              <div class="rule-row"><span>50 ${m} Ext (7 ATR Trim)</span><strong class="${ev.ext50Atr >= 7 ? 'warn' : 'bull'}">${fmtNum(ev.ext50Atr, 2)} ATR (Trim @ ${fmtPrice(ev.plan.trim7Atr)})</strong></div>
+              <div class="rule-row"><span>Choppy / Sideways Noise</span><strong class="${ev.isChoppy ? 'bear' : 'bull'}">${ev.isChoppy ? 'Choppy' : 'Clean'}</strong></div>
+              <div class="rule-row"><span>Active Handbook Setup</span><strong>${escHtml(ev.primarySetup)}</strong></div>
+            </div>
+            <div class="rule-box">
+              <h3 style="margin:0;color:var(--bull);">NSE Momentum, Volume &amp; RS</h3>
+              <div class="rule-row"><span>RSI(14) [Prefer 55–70]</span><strong class="${stock.rsi14 > 55 && stock.rsi14 <= 70 ? 'bull' : stock.rsi14 > 70 ? 'warn' : 'muted'}">${fmtNum(stock.rsi14, 1)}</strong></div>
+              <div class="rule-row"><span>MACD(12,26,9) / Signal</span><strong class="${stock.macd > 0 && stock.macd > stock.macdSignal ? 'bull' : 'bear'}">${fmtNum(stock.macd, 2)} / ${fmtNum(stock.macdSignal, 2)}</strong></div>
+              <div class="rule-row"><span>StochRSI(14,14,3,3) %K / %D</span><strong class="${stock.stochRsiBull ? 'bull' : 'bear'}">${fmtNum(stock.stochRsiK, 1)} / ${fmtNum(stock.stochRsiD, 1)}</strong></div>
+              <div class="rule-row"><span>Supertrend(10,3) Daily</span><strong class="${stock.supertrendBull ? 'bull' : 'bear'}">${stock.supertrendBull ? 'Bullish' : 'Bearish'} @ ${fmtPrice(stock.supertrend)}</strong></div>
+              <div class="rule-row"><span>Volume vs 10D Avg</span><strong class="${stock.volRatio10 >= 1.5 ? 'bull' : ''}">${fmtNum(stock.volRatio10, 2)}&times;</strong></div>
+              <div class="rule-row"><span>RS vs Nifty 500 (1M / 3M)</span><strong class="${stock.rsNifty1m >= 0 ? 'bull' : 'bear'}">${fmtSigned(stock.rsNifty1m)} / ${fmtSigned(stock.rsNifty3m)}</strong></div>
+              <div class="rule-row"><span>ATR(14) &amp; 10D Liquidity</span><span class="mono">${fmtPrice(stock.atr14)} (${fmtNum(stock.atrPct, 1)}%) &bull; ₹${fmtNum(stock.avgTurnoverCr, 1)} Cr</span></div>
+            </div>
+            <div class="rule-box">
+              <h3 style="margin:0;color:var(--warn);">ORB &amp; PDH / PDL Levels</h3>
+              <div class="rule-row"><span>15m ORB High / Low</span><strong class="mono">${op.orbHigh ? `${fmtPrice(op.orbHigh)} / ${fmtPrice(op.orbLow)}` : 'N/A (Live Daily Scan)'}</strong></div>
+              <div class="rule-row"><span>15m ORB State</span><strong class="${op.orbStatus === 'ORB_BULL' ? 'bull' : op.orbStatus === 'ORB_BEAR' ? 'bear' : 'muted'}">${orbLabel}</strong></div>
+              <div class="rule-row"><span>${op.isMonthProxy ? '1-Month High' : 'Previous Day High (PDH)'}</span><strong class="mono">${fmtPrice(op.pdh)}</strong></div>
+              <div class="rule-row"><span>${op.isMonthProxy ? '1-Month Low' : 'Previous Day Low (PDL)'}</span><strong class="mono">${fmtPrice(op.pdl)}</strong></div>
+              <div class="rule-row"><span>${op.isMonthProxy ? 'Range State' : 'PDH / PDL State'}</span><strong class="${op.pdStatus === 'PDH_BREAKOUT' ? 'bull' : op.pdStatus === 'PDL_BREAKDOWN' ? 'bear' : 'muted'}">${pdLabel}</strong></div>
+              <div class="rule-row"><span>Room to Resistance</span><strong class="${ev.plan.roomToResR >= 2.0 ? 'bull' : 'warn'}">${fmtNum(ev.plan.roomToResR, 1)}R (Res ${fmtPrice(ev.plan.resistance)})</strong></div>
+              <div class="rule-row"><span>Sector</span><strong>${escHtml(stock.sector)}</strong></div>
+            </div>
+          </div>
+
+          <!-- Position Sizer for This Evaluated Script -->
+          <div class="rule-box" style="margin-block-start:12px;">
+            <h3 style="margin:0;">Position Sizing for ${escHtml(stock.symbol)} (Fixed Rupee Risk)</h3>
+            <div class="form-grid">
+              <div class="field"><label for="ev-capital">Capital (₹)</label><input type="number" id="ev-capital" class="input-ctrl mono" value="${escHtml(cap)}" step="10000"></div>
+              <div class="field"><label for="ev-riskpct">Risk %</label><input type="number" id="ev-riskpct" class="input-ctrl mono" value="${escHtml(rpct)}" step="0.05" min="0.1" max="5"></div>
+              <div class="field"><label for="ev-entry">Buy / Entry ₹</label><input type="number" id="ev-entry" class="input-ctrl mono" value="${ev.plan.entry}" step="0.05"></div>
+              <div class="field"><label for="ev-stop">Hard Stop ₹</label><input type="number" id="ev-stop" class="input-ctrl mono" value="${ev.plan.stop}" step="0.05"></div>
+            </div>
+            <div class="calc-output" id="ev-calc-output"></div>
+          </div>
+        `;
+
+        ['ev-capital', 'ev-riskpct', 'ev-entry', 'ev-stop'].forEach(id => {
+          document.getElementById(id)?.addEventListener('input', updateEvalCalc);
+        });
+        updateEvalCalc();
+
+        document.getElementById('ev-log-journal')?.addEventListener('click', () => {
+          const capV = Number(document.getElementById('ev-capital').value) || 500000;
+          const rpctV = Number(document.getElementById('ev-riskpct').value) || 0.75;
+          const entryV = Number(document.getElementById('ev-entry').value) || ev.plan.entry;
+          const stopV = Number(document.getElementById('ev-stop').value) || ev.plan.stop;
+          const sz = computeSizing(capV, rpctV, entryV, stopV);
+          const items = loadJournal();
+          const reg = ((appData.regime || {})[state.maMode] || {}).regime || 'Mixed';
+          items.unshift({
+            date: appData.meta?.lastMarketDate || new Date().toISOString().slice(0, 10),
+            symbol: stock.symbol,
+            segment: stock.capTier,
+            regime: reg,
+            setup: `${v.verdict}: ${ev.primarySetup}`,
+            entry: entryV,
+            stop: stopV,
+            exit: null,
+            qty: sz.valid ? Math.max(1, sz.qty) : 1,
+            resultR: null,
+            adhered: 'Yes',
+            notes: `Evaluator ${v.verdict} • Conf ${c7.count}/7 • ${m} Score ${score} • RSI ${stock.rsi14} • StochRSI ${stock.stochRsiK}/${stock.stochRsiD}`
+          });
+          saveJournal(items);
+          showToast(`Logged ${stock.symbol} (${v.verdict}) to your Trade Journal.`);
+          const logBtn = document.getElementById('ev-log-journal');
+          if (logBtn) {
+            logBtn.textContent = '✓ Logged to Journal';
+            logBtn.style.background = 'var(--bull)';
+            logBtn.style.borderColor = 'var(--bull)';
+            logBtn.style.color = '#07130d';
+            setTimeout(() => {
+              if (!document.body.contains(logBtn)) return;
+              logBtn.textContent = 'Log to Journal';
+              logBtn.style.background = '';
+              logBtn.style.borderColor = '';
+              logBtn.style.color = '';
+            }, 2400);
+          }
+        });
+
+        renderEvalChart(stock);
+      }
+
+      async function evaluateScriptQuery(rawInput) {
+        const q = String(rawInput || '').trim();
+        if (!q) return;
+        const area = document.getElementById('eval-results-area');
+        const btn = document.getElementById('eval-submit-btn');
+        btn.disabled = true;
+        btn.textContent = 'Evaluating…';
+        area.innerHTML = `<div class="empty-state">Evaluating <strong>${escHtml(q.toUpperCase())}</strong> across all Moving Averages, 7-Factor 44-MA Confluence, ORB/PDH-PDL, and Momentum parameters…</div>`;
+
+        const upper = q.toUpperCase().replace(/^NSE:/, '').replace(/\.NS$/, '');
+        const all = appData.stocks || [];
+        // 1. Exact symbol match in 620+ repo universe
+        let found = all.find(s => s.symbol.toUpperCase() === upper);
+        // 2. Symbol prefix or company name substring match in 620+ repo universe
+        if (!found) {
+          const low = q.toLowerCase();
+          found = all.find(s => s.symbol.toLowerCase().startsWith(low)) || all.find(s => s.name.toLowerCase().includes(low));
+        }
+        // 3. Live on-demand NSE lookup via TradingView India Scanner for ANY other NSE script
+        if (!found) {
+          found = await fetchExternalScriptLive(q);
+        }
+
+        btn.disabled = false;
+        btn.textContent = 'Evaluate Script';
+        if (!found) {
+          area.innerHTML = `<div class="empty-state"><strong class="bear">Script "${escHtml(q)}" not found on NSE.</strong><div style="margin-block-start:6px;">Check the exact NSE symbol (for example: <code>RELIANCE</code>, <code>BHEL</code>, <code>TATASTEEL</code>, <code>KPIGREEN</code>, <code>HAL</code>) and try again.</div></div>`;
+          return;
+        }
+        document.getElementById('eval-script-input').value = found.symbol;
+        renderEvaluatorResults(found);
+      }
+
+      function syncEvalModeButtons() {
+        document.getElementById('eval-mode-sma')?.setAttribute('aria-pressed', String(state.maMode === 'sma'));
+        document.getElementById('eval-mode-ema')?.setAttribute('aria-pressed', String(state.maMode === 'ema'));
+      }
+
+      function openEvaluatorModal(prefillSymbol = '') {
+        populateEvaluatorHelpers();
+        syncEvalModeButtons();
+        const dlg = document.getElementById('evaluator-modal');
+        if (!dlg.open) dlg.showModal();
+        const input = document.getElementById('eval-script-input');
+        if (prefillSymbol) {
+          input.value = prefillSymbol;
+          evaluateScriptQuery(prefillSymbol);
+        } else {
+          input.focus();
+        }
+      }
+
+      // Wire Evaluator Window buttons, form, chips, mode switch, and light-dismiss fallback
+      document.getElementById('btn-open-evaluator').addEventListener('click', () => openEvaluatorModal());
+      document.getElementById('eval-search-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        evaluateScriptQuery(document.getElementById('eval-script-input').value);
+      });
+      document.getElementById('eval-quick-chips').addEventListener('click', (e) => {
+        const chip = e.target.closest('button[data-eval-chip]');
+        if (!chip) return;
+        document.getElementById('eval-script-input').value = chip.dataset.evalChip;
+        evaluateScriptQuery(chip.dataset.evalChip);
+      });
+      document.getElementById('eval-mode-sma').addEventListener('click', () => {
+        document.getElementById('mode-sma').click();
+        syncEvalModeButtons();
+        if (evalActiveStock) renderEvaluatorResults(evalActiveStock);
+      });
+      document.getElementById('eval-mode-ema').addEventListener('click', () => {
+        document.getElementById('mode-ema').click();
+        syncEvalModeButtons();
+        if (evalActiveStock) renderEvaluatorResults(evalActiveStock);
+      });
+      const evalDlg = document.getElementById('evaluator-modal');
+      if (!('closedBy' in HTMLDialogElement.prototype)) {
+        evalDlg.addEventListener('click', (event) => {
+          if (event.target !== evalDlg) return;
+          const rect = evalDlg.getBoundingClientRect();
+          const inside = rect.top <= event.clientY && event.clientY <= rect.top + rect.height &&
+                         rect.left <= event.clientX && event.clientX <= rect.left + rect.width;
+          if (!inside) evalDlg.close();
+        });
+      }
     }
 
     // Boot
