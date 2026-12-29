@@ -1293,7 +1293,7 @@
                   <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">ORB &amp; PDH / PDL <span class="sort-icon" aria-hidden="true"></span></button>
                 </th>
                 <th scope="col" data-key="aligned" data-type="number">
-                  <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">10 / 20 / 50 / 200 DMA <span class="sort-icon" aria-hidden="true"></span></button>
+                  <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">10 / 20 / 44 / 50 / 200 <span class="sort-icon" aria-hidden="true"></span></button>
                 </th>
                 <th scope="col" data-key="dist20" data-type="number">
                   <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">20 DMA Dist &amp; 10 Trail <span class="sort-icon" aria-hidden="true"></span></button>
@@ -1302,7 +1302,7 @@
                   <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">50 DMA Ext (ATR) <span class="sort-icon" aria-hidden="true"></span></button>
                 </th>
                 <th scope="col" data-key="rsi14" data-type="number">
-                  <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">RSI / MACD / ST <span class="sort-icon" aria-hidden="true"></span></button>
+                  <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">RSI / MACD / StochRSI <span class="sort-icon" aria-hidden="true"></span></button>
                 </th>
                 <th scope="col" data-key="volRatio10" data-type="number">
                   <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">Vol vs 10D &amp; Liq <span class="sort-icon" aria-hidden="true"></span></button>
@@ -1312,6 +1312,9 @@
                 </th>
                 <th scope="col" data-key="riskPct" data-type="number">
                   <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">Plan (Entry / SL / 2R) <span class="sort-icon" aria-hidden="true"></span></button>
+                </th>
+                <th scope="col" data-key="conf7" data-type="number">
+                  <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">44-MA Conf <span class="sort-icon" aria-hidden="true"></span></button>
                 </th>
                 <th scope="col" data-key="score" data-type="number" aria-sort="descending">
                   <button type="button" commandfor="screener-table" command="--sort" aria-description="Sortable">Score <span class="sort-icon" aria-hidden="true"></span></button>
@@ -1328,18 +1331,20 @@
     <section id="playbook-view" class="hidden" aria-label="Market regime, sector leadership, position sizer, and trade journal">
       <div class="kpi-grid" id="benchmark-cards"></div>
 
-      <!-- Cross-Segment ORB & PDH / PDL Breakout Summary Row -->
+      <!-- Cross-Segment ORB, PDH / PDL & 44-MA Confluence Summary Row -->
       <div class="panel-card" style="margin-block-start:12px;">
         <div class="flex-between">
-          <h2>ORB &amp; PDH / PDL Breakout Breadth Across Segments</h2>
-          <span class="badge badge-accent">15m ORB (09:15–09:30 IST) + Prev Day High/Low</span>
+          <h2>ORB, PDH / PDL &amp; 44-MA Confluence Breadth Across Segments</h2>
+          <span class="badge badge-accent">15m ORB + PDH/PDL + 7-Factor 44-MA Momentum Confluence</span>
         </div>
-        <div tabindex="0" role="region" aria-label="Cross-segment ORB and PDH/PDL summary" class="table-wrapper" style="max-block-size:240px;">
-          <table class="data-table" style="min-inline-size:740px;">
-            <caption>Cross-Segment ORB and PDH/PDL Breakouts</caption>
+        <div tabindex="0" role="region" aria-label="Cross-segment ORB, PDH/PDL and 44-MA confluence summary" class="table-wrapper" style="max-block-size:240px;">
+          <table class="data-table" style="min-inline-size:900px;">
+            <caption>Cross-Segment ORB, PDH/PDL and 44-MA Confluence</caption>
             <thead>
               <tr>
                 <th scope="col">Segment</th>
+                <th scope="col">7/7 44-MA Conf ★</th>
+                <th scope="col">6+/7 Conf</th>
                 <th scope="col">ORB + PDH Confluence ↑</th>
                 <th scope="col">15m ORB High ↑</th>
                 <th scope="col">PDH Breakout ↑</th>
@@ -1582,6 +1587,10 @@ Supertrend(10, 3) direction == bullish
           <div class="legend-items" id="chart-legend-items"></div>
           <div class="flex-gap">
             <label class="check-label" style="padding:0;">
+              <input type="checkbox" id="chk-chart-ma44" checked>
+              <span>44 MA</span>
+            </label>
+            <label class="check-label" style="padding:0;">
               <input type="checkbox" id="chk-chart-st" checked>
               <span>Supertrend(10,3)</span>
             </label>
@@ -1799,8 +1808,11 @@ Supertrend(10, 3) direction == bullish
     function matchesScanner(stock, scanKey) {
       const ev = getEval(stock);
       const op = stock.orbPd || {};
+      const c7 = ev.confluence7 || {};
       switch (scanKey) {
         case 'ALL': return true;
+        case 'CONFLUENCE_7': return Boolean(c7.full);
+        case 'CONFLUENCE_6': return Boolean(c7.strong);
         case 'QUALIFIED': return state.framework === 'article' ? ev.articleQualified : ev.enhancedQualified;
         case 'BREAKOUT': return state.framework === 'article' ? ev.setups.breakout : ev.setups.breakoutEnhanced || ev.setups.breakout;
         case 'PULLBACK': return ev.setups.pullback20;
@@ -1825,7 +1837,7 @@ Supertrend(10, 3) direction == bullish
       return base.filter(s => {
         const ev = getEval(s);
         if (!matchesScanner(s, state.scanner)) return false;
-        if (state.above200Only && !ev.above200 && !ORB_BEAR_SCANS.has(state.scanner)) return false;
+        if (state.above200Only && !ev.above200 && !ORB_BEAR_SCANS.has(state.scanner) && state.scanner !== 'CONFLUENCE_7' && state.scanner !== 'CONFLUENCE_6') return false;
         if (state.hideChoppy && ev.isChoppy) return false;
         if (state.sector !== 'ALL' && s.sector !== state.sector) return false;
         if (state.minTurnover > 0 && (s.avgTurnoverCr || 0) < state.minTurnover) return false;
@@ -1867,6 +1879,7 @@ Supertrend(10, 3) direction == bullish
         case 'volRatio10': return stock.volRatio10;
         case 'rsNifty1m': return stock.rsNifty1m;
         case 'riskPct': return ev.plan.riskPct;
+        case 'conf7': return (ev.confluence7?.count || 0) * 100 + (stock.rsi14 || 0);
         case 'score': return getStockScore(stock);
         default: return getStockScore(stock);
       }
@@ -1917,6 +1930,7 @@ Supertrend(10, 3) direction == bullish
       const n = stocks.length || 1;
       let above200 = 0, above50 = 0, aligned = 0, setups = 0, trim7 = 0, choppy = 0;
       let orbPdhBull = 0, orbBull = 0, orbBear = 0, pdhBo = 0, pdlBd = 0, insidePd = 0;
+      let conf7Full = 0, conf7Strong = 0;
       for (const s of stocks) {
         const ev = getEval(s);
         const op = s.orbPd || {};
@@ -1932,6 +1946,8 @@ Supertrend(10, 3) direction == bullish
         if (op.pdStatus === 'PDH_BREAKOUT') pdhBo++;
         if (op.pdStatus === 'PDL_BREAKDOWN') pdlBd++;
         if (op.pdStatus === 'INSIDE_PD') insidePd++;
+        if (ev.confluence7?.full) conf7Full++;
+        if (ev.confluence7?.strong) conf7Strong++;
       }
       const p200 = (above200 / n * 100).toFixed(1);
       const p50 = (above50 / n * 100).toFixed(1);
@@ -1966,8 +1982,13 @@ Supertrend(10, 3) direction == bullish
         </div>
       `;
 
-      // Dedicated Row 2: ORB & PDH / PDL Breakout KPI Cards (clickable quick-filters)
+      // Dedicated Row 2: 44-MA Momentum Confluence + ORB & PDH / PDL Breakout KPI Cards
       document.getElementById('segment-orb-kpis').innerHTML = `
+        <button type="button" class="kpi-card kpi-btn" data-orb-kpi="CONFLUENCE_7" aria-pressed="${state.scanner === 'CONFLUENCE_7'}">
+          <span class="kpi-label">7/7 44-MA Confluence ★</span>
+          <span class="kpi-val bull">${conf7Full} <span class="muted" style="font-size:12.5px;">/ ${conf7Strong} (6+)</span></span>
+          <span class="kpi-sub">&gt;10/20, Near 44MA, RSI&gt;55, MACD&gt;0/&gt;Sig, StochRSI↑</span>
+        </button>
         <button type="button" class="kpi-card kpi-btn" data-orb-kpi="ORB_PDH_BULL" aria-pressed="${state.scanner === 'ORB_PDH_BULL'}">
           <span class="kpi-label">ORB + PDH Confluence ↑</span>
           <span class="kpi-val bull">${orbPdhBull} <span class="muted" style="font-size:12.5px;">(${(orbPdhBull / n * 100).toFixed(1)}%)</span></span>
@@ -1995,6 +2016,8 @@ Supertrend(10, 3) direction == bullish
       const stocks = getSegmentStocks(state.page);
       const defs = [
         { key: 'ALL', label: 'All Segment' },
+        { key: 'CONFLUENCE_7', label: '7/7 44-MA Confluence ★' },
+        { key: 'CONFLUENCE_6', label: '6+/7 High Confluence' },
         { key: 'QUALIFIED', label: state.framework === 'article' ? 'Article Watchlist' : 'Enhanced Watchlist' },
         { key: 'BREAKOUT', label: '1. Breakout' },
         { key: 'PULLBACK', label: '2. First 20-DMA Pullback' },
@@ -2075,7 +2098,7 @@ Supertrend(10, 3) direction == bullish
 
       const tbody = document.getElementById('screener-tbody');
       if (rows.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="12" class="empty-state">No stocks match the active scanner and filters in this segment. Try relaxing the "Above 200 DMA" or Turnover filter, or switch to "All Segment".</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="13" class="empty-state">No stocks match the active scanner and filters in this segment. Try relaxing the "Above 200 DMA" or Turnover filter, or switch to "All Segment".</td></tr>`;
         return;
       }
 
@@ -2083,12 +2106,15 @@ Supertrend(10, 3) direction == bullish
       for (const s of rows) {
         const ev = getEval(s);
         const op = s.orbPd || {};
+        const c7 = ev.confluence7 || { count: 0, checks: {} };
         const score = getStockScore(s);
         const chgCls = s.changePct >= 0 ? 'bull' : 'bear';
 
         // Setup badges
         let setupBadge = `<span class="badge badge-neutral">${escHtml(ev.primarySetup)}</span>`;
-        if (ev.setups.breakoutEnhanced || ev.setups.breakout) {
+        if (c7.full) {
+          setupBadge = `<span class="badge badge-bull">7/7 44-MA Conf ★</span>`;
+        } else if (ev.setups.breakoutEnhanced || ev.setups.breakout) {
           setupBadge = `<span class="badge badge-bull">${ev.setups.breakoutEnhanced ? 'Breakout ★' : 'Breakout'}</span>`;
         } else if (ev.setups.pullback20) {
           setupBadge = `<span class="badge badge-accent">1st 20-DMA Pullback</span>`;
@@ -2103,7 +2129,10 @@ Supertrend(10, 3) direction == bullish
         } else if (ev.aligned) {
           setupBadge = `<span class="badge badge-bull">Leader Stack</span>`;
         }
-        const extraTags = ev.setupTags.slice(1).map(t => `<span class="badge badge-neutral" style="font-size:10px;">${escHtml(t)}</span>`).join(' ');
+        const extraTags = (c7.full ? [ev.primarySetup, ...ev.setupTags] : ev.setupTags.slice(1))
+          .filter((t, i, arr) => t && arr.indexOf(t) === i)
+          .slice(0, 2)
+          .map(t => `<span class="badge badge-neutral" style="font-size:10px;">${escHtml(t)}</span>`).join(' ');
 
         // ORB & PDH / PDL Breakout badge
         let orbPdBadge = '<span class="badge badge-neutral" style="font-size:10px;">Inside PDH–PDL</span>';
@@ -2138,14 +2167,28 @@ Supertrend(10, 3) direction == bullish
                          ext >= 0 ? '<span class="bull" style="font-size:10.5px;">Healthy</span>' :
                          '<span class="bear" style="font-size:10.5px;">Below 50</span>';
 
-        // RSI / MACD / Supertrend (Proposed NSE Enhancements)
-        const rsiCls = (s.rsi14 >= 55 && s.rsi14 <= 70) ? 'bull' : s.rsi14 > 70 ? 'warn' : 'muted';
-        const macdTag = (s.macdHist > 0 && s.macdRising) ? '<span class="bull">MACD ↗</span>' :
-                        s.macdHist > 0 ? '<span class="accent">MACD +</span>' : '<span class="bear">MACD −</span>';
-        const stTag = s.supertrendBull ? '<span class="badge badge-bull" style="font-size:10px;">ST Bull</span>' : '<span class="badge badge-bear" style="font-size:10px;">ST Bear</span>';
+        // RSI / MACD / StochRSI / Supertrend
+        const rsiCls = (s.rsi14 > 55 && s.rsi14 <= 70) ? 'bull' : s.rsi14 > 70 ? 'warn' : 'muted';
+        const macdPosSig = (s.macd > 0 && s.macd > s.macdSignal);
+        const macdTag = macdPosSig ? '<span class="bull">MACD &gt;0/&gt;Sig</span>' :
+                        s.macd > s.macdSignal ? '<span class="accent">MACD &gt;Sig</span>' :
+                        s.macd > 0 ? '<span class="warn">MACD &gt;0</span>' : '<span class="bear">MACD −</span>';
+        const stochTag = s.stochRsiBull
+          ? `<span class="bull">StRSI ${fmtNum(s.stochRsiK, 0)}&gt;${fmtNum(s.stochRsiD, 0)}↑</span>`
+          : `<span class="bear">StRSI ${fmtNum(s.stochRsiK, 0)}&lt;${fmtNum(s.stochRsiD, 0)}↓</span>`;
+        const stTag = s.supertrendBull ? '<span class="badge badge-bull" style="font-size:9.5px;padding:1px 5px;">ST↑</span>' : '<span class="badge badge-bear" style="font-size:9.5px;padding:1px 5px;">ST↓</span>';
 
         // Volume ratio
         const volCls = s.volRatio10 >= 1.5 ? 'bull' : s.volRatio10 <= 0.85 ? 'accent' : '';
+
+        // 7-Factor Confluence badge
+        const cCount = c7.count || 0;
+        const cStyle = cCount === 7 ? 'background:var(--bull-bg);color:var(--bull);border:1px solid var(--bull);'
+                     : cCount === 6 ? 'background:var(--accent-bg);color:var(--accent);'
+                     : cCount >= 4 ? 'background:var(--warn-bg);color:var(--warn);'
+                     : 'background:var(--bg-elevated);color:var(--text-muted);';
+        const ch = c7.checks || {};
+        const cTitle = `>10MA:${ch.above10 ? '✓' : '✗'} | >20MA:${ch.above20 ? '✓' : '✗'} | Near44MA:${ch.near44 ? '✓' : '✗'} (${fmtSigned(ev.dist?.ma44)}) | RSI>55:${ch.rsiGt55 ? '✓' : '✗'} | MACD>0:${ch.macdPos ? '✓' : '✗'} | MACD>Sig:${ch.macdAboveSig ? '✓' : '✗'} | StochRSI K>D:${ch.stochRsiBull ? '✓' : '✗'}`;
 
         // Score badge color
         const scStyle = score >= 75 ? 'background:var(--bull-bg);color:var(--bull);' :
@@ -2190,9 +2233,10 @@ Supertrend(10, 3) direction == bullish
               <span class="ma-item"><span class="ma-lbl">50</span><span>${fmtNum(ev.ma50, 1)} ${slopeArrow(ev.slopes.ma50)}</span></span>
               <span class="ma-item"><span class="ma-lbl">200</span><span>${fmtNum(ev.ma200, 1)} ${slopeArrow(ev.slopes.ma200)}</span></span>
             </div>
-            <div style="margin-block-start:3px;font-size:10.5px;">
-              ${ev.aligned ? '<span class="bull">10&gt;20&gt;50&gt;200 ✓</span>' : (ev.above200 ? '<span class="muted">Above 200</span>' : '<span class="bear">Below 200 ✗</span>')}
-              ${ev.lost50_20d > 3 ? ` <span class="warn" title="Closed below 50 DMA ${ev.lost50_20d} times in last 20 sessions">(${ev.lost50_20d}d &lt;50)</span>` : ''}
+            <div class="mono" style="margin-block-start:3px;font-size:10.5px;">
+              <span style="color:#fb923c;">44:</span> <strong>${fmtNum(ev.ma44, 1)}</strong>
+              <span class="${ch.near44 ? 'bull' : 'muted'}">(${fmtSigned(ev.dist?.ma44)})</span>
+              ${ch.near44 ? '<span class="badge badge-bull" style="font-size:9px;padding:0 4px;">Near 44</span>' : ''}
             </div>
           </td>
           <td class="mono">
@@ -2208,9 +2252,10 @@ Supertrend(10, 3) direction == bullish
               <div class="ext-bar"><div class="ext-fill" style="inline-size:${extPctBar}%;background:${extColor};"></div></div>
             </div>
           </td>
-          <td class="mono">
-            <div style="font-size:11.5px;">RSI <strong class="${rsiCls}">${fmtNum(s.rsi14, 1)}</strong> &bull; ${macdTag}</div>
-            <div style="margin-block-start:3px;">${stTag}</div>
+          <td class="mono" style="font-size:10.5px;line-height:1.45;">
+            <div>RSI <strong class="${rsiCls}">${fmtNum(s.rsi14, 1)}</strong> ${stTag}</div>
+            <div>${macdTag}</div>
+            <div>${stochTag}</div>
           </td>
           <td class="mono">
             <div class="${volCls}" style="font-weight:700;">${fmtNum(s.volRatio10, 2)}&times;</div>
@@ -2223,6 +2268,9 @@ Supertrend(10, 3) direction == bullish
           <td class="mono" style="font-size:11px;line-height:1.45;">
             <div>E: <strong>${fmtNum(ev.plan.entry, 1)}</strong> &bull; SL: <span class="bear">${fmtNum(ev.plan.stop, 1)}</span></div>
             <div>2R: <span class="bull">${fmtNum(ev.plan.t2r, 1)}</span> <span class="muted">(${fmtNum(ev.plan.riskPct, 1)}% risk)</span></div>
+          </td>
+          <td>
+            <span class="score-box" style="${cStyle}" title="${escHtml(cTitle)}">${cCount}/7${cCount === 7 ? '★' : ''}</span>
           </td>
           <td>
             <span class="score-box" style="${scStyle}">${score}</span>
@@ -2246,7 +2294,7 @@ Supertrend(10, 3) direction == bullish
         </div>`;
       }).join('');
 
-      // Cross-Segment ORB & PDH / PDL Breakout Table
+      // Cross-Segment ORB, PDH / PDL & 44-MA Confluence Table
       const segDefs = [
         { key: 'midsmall400', label: '1. Nifty MidSmallcap 400' },
         { key: 'nse500', label: '2. NSE 500' },
@@ -2254,6 +2302,8 @@ Supertrend(10, 3) direction == bullish
       ];
       document.getElementById('playbook-orb-tbody').innerHTML = segDefs.map(seg => {
         const list = getSegmentStocks(seg.key);
+        const conf7 = list.filter(s => getEval(s).confluence7?.full).length;
+        const conf6 = list.filter(s => getEval(s).confluence7?.strong).length;
         const orbPdh = list.filter(s => s.orbPd?.confluence === 'ORB_PDH_BULL').length;
         const orbH = list.filter(s => s.orbPd?.orbStatus === 'ORB_BULL').length;
         const pdh = list.filter(s => s.orbPd?.pdStatus === 'PDH_BREAKOUT').length;
@@ -2262,6 +2312,8 @@ Supertrend(10, 3) direction == bullish
         const ins = list.filter(s => s.orbPd?.pdStatus === 'INSIDE_PD').length;
         return `<tr>
           <th scope="row">${escHtml(seg.label)} <span class="muted mono">(${list.length})</span></th>
+          <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="CONFLUENCE_7"><span class="bull">${conf7}</span></button></td>
+          <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="CONFLUENCE_6"><span class="accent">${conf6}</span></button></td>
           <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="ORB_PDH_BULL"><span class="bull">${orbPdh}</span></button></td>
           <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="ORB_BULL"><span class="accent">${orbH}</span></button></td>
           <td class="mono"><button type="button" class="btn btn-sm" data-jump-seg="${seg.key}" data-jump-scan="PDH_BREAKOUT"><span class="bull">${pdh}</span></button></td>
@@ -2539,6 +2591,19 @@ Supertrend(10, 3) direction == bullish
         line.setData(bars.filter(b => b[cfg.idx] != null).map(b => ({ time: b[0], value: b[cfg.idx] })));
       }
 
+      // Optional 44 MA overlay (index 16 for SMA44, 17 for EMA44)
+      if (document.getElementById('chk-chart-ma44').checked) {
+        const idx44 = state.maMode === 'ema' ? 17 : 16;
+        const ma44Line = chart.addLineSeries({
+          color: '#fb923c',
+          lineWidth: 2,
+          lineStyle: 0,
+          priceLineVisible: false,
+          lastValueVisible: false
+        });
+        ma44Line.setData(bars.filter(b => b[idx44] != null).map(b => ({ time: b[0], value: b[idx44] })));
+      }
+
       // Optional Supertrend(10,3) overlay
       if (document.getElementById('chk-chart-st').checked) {
         const stLine = chart.addLineSeries({
@@ -2579,6 +2644,7 @@ Supertrend(10, 3) direction == bullish
       document.getElementById('chart-legend-items').innerHTML = `
         <span><span class="lg-dot" style="background:#f59e0b;"></span>10 ${m}: ${fmtNum(ev.ma10, 1)}</span>
         <span><span class="lg-dot" style="background:#38bdf8;"></span>20 ${m}: ${fmtNum(ev.ma20, 1)}</span>
+        <span><span class="lg-dot" style="background:#fb923c;"></span>44 ${m}: ${fmtNum(ev.ma44, 1)}</span>
         <span><span class="lg-dot" style="background:#10b981;"></span>50 ${m}: ${fmtNum(ev.ma50, 1)}</span>
         <span><span class="lg-dot" style="background:${isDark ? '#cbd5e1' : '#334155'};"></span>200 ${m}: ${fmtNum(ev.ma200, 1)}</span>
         <span><span class="lg-dot" style="background:#22c55e;"></span>ST(10,3): ${fmtNum(stock.supertrend, 1)}</span>
@@ -2604,6 +2670,8 @@ Supertrend(10, 3) direction == bullish
       state.activeStock = stock;
       const ev = getEval(stock);
       const op = stock.orbPd || {};
+      const c7 = ev.confluence7 || { count: 0, checks: {} };
+      const ch = c7.checks || {};
       const reg = (appData.regime || {})[state.maMode] || (appData.regime || {}).sma || {};
       const m = state.maMode.toUpperCase();
 
@@ -2611,12 +2679,13 @@ Supertrend(10, 3) direction == bullish
       document.getElementById('modal-subtitle').textContent = `${stock.sector} • ${stock.capTier} • LTP ${fmtPrice(stock.ltp)} (${fmtSigned(stock.changePct)}) • 10D Turnover ₹${fmtNum(stock.avgTurnoverCr, 1)} Cr`;
       document.getElementById('modal-badges').innerHTML = `
         <span class="badge ${ev.aligned ? 'badge-bull' : 'badge-warn'}">${escHtml(ev.primarySetup)}</span>
+        <span class="badge ${c7.full ? 'badge-bull' : c7.strong ? 'badge-accent' : 'badge-neutral'}">44-MA Conf: ${c7.count || 0}/7</span>
         <span class="badge ${stock.isFnO ? 'badge-accent' : 'badge-neutral'}">${stock.isFnO ? 'NSE F&O' : 'NSE Cash'}</span>
         <span class="badge badge-neutral">${m} Score: ${getStockScore(stock)}</span>
       `;
       document.getElementById('modal-tv-link').href = `https://www.tradingview.com/chart/?symbol=NSE%3A${encodeURIComponent(stock.symbol)}&interval=D`;
 
-      // Article Method vs Proposed NSE Enhancements + ORB & PDH/PDL Split
+      // Article Method vs Proposed NSE Enhancements + ORB & PDH/PDL + 7-Factor 44-MA Confluence Split
       const trailTxt = ev.trail10Status === 'HOLD_ABOVE_10' ? 'Hold (Close > 10 DMA)'
                      : ev.trail10Status === 'INTRADAY_DIP_HELD' ? 'Intraday Dip Recovered > 10'
                      : 'Daily Close < 10 (Exit Final)';
@@ -2632,6 +2701,16 @@ Supertrend(10, 3) direction == bullish
 
       document.getElementById('modal-rules-grid').innerHTML = `
         <div class="rule-box">
+          <h3 style="margin:0;color:#fb923c;">7-Factor 44-MA Confluence (${c7.count || 0}/7)</h3>
+          <div class="rule-row"><span>1. Price &gt; 10 ${m} (${fmtPrice(ev.ma10)})</span><strong class="${ch.above10 ? 'bull' : 'bear'}">${ch.above10 ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+          <div class="rule-row"><span>2. Price &gt; 20 ${m} (${fmtPrice(ev.ma20)})</span><strong class="${ch.above20 ? 'bull' : 'bear'}">${ch.above20 ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+          <div class="rule-row"><span>3. Near 44 ${m} (${fmtPrice(ev.ma44)}, ${fmtSigned(ev.dist?.ma44)})</span><strong class="${ch.near44 ? 'bull' : 'bear'}">${ch.near44 ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+          <div class="rule-row"><span>4. RSI(14) &gt; 55 (${fmtNum(stock.rsi14, 1)})</span><strong class="${ch.rsiGt55 ? 'bull' : 'bear'}">${ch.rsiGt55 ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+          <div class="rule-row"><span>5. MACD Positive (${fmtNum(stock.macd, 2)})</span><strong class="${ch.macdPos ? 'bull' : 'bear'}">${ch.macdPos ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+          <div class="rule-row"><span>6. MACD &gt; Signal (${fmtNum(stock.macd, 2)} vs ${fmtNum(stock.macdSignal, 2)})</span><strong class="${ch.macdAboveSig ? 'bull' : 'bear'}">${ch.macdAboveSig ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+          <div class="rule-row"><span>7. StochRSI %K &gt; %D (${fmtNum(stock.stochRsiK, 1)} vs ${fmtNum(stock.stochRsiD, 1)})</span><strong class="${ch.stochRsiBull ? 'bull' : 'bear'}">${ch.stochRsiBull ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+        </div>
+        <div class="rule-box">
           <h3 style="margin:0;color:var(--accent);">Article Method (Freedom Trades Core)</h3>
           <div class="rule-row"><span>200 ${m} Long Filter</span><strong class="${ev.above200 ? 'bull' : 'bear'}">${ev.above200 ? 'Above' : 'Below'} (${fmtSigned(ev.dist.ma200)}) ${slopeArrow(ev.slopes.ma200)}</strong></div>
           <div class="rule-row"><span>50 ${m} Medium Filter</span><strong class="${ev.above50 ? 'bull' : 'bear'}">${fmtPrice(ev.ma50)} (${ev.lost50_20d}d lost / 20d) ${slopeArrow(ev.slopes.ma50)}</strong></div>
@@ -2644,11 +2723,11 @@ Supertrend(10, 3) direction == bullish
         <div class="rule-box">
           <h3 style="margin:0;color:var(--bull);">Proposed NSE Enhancements (Secondary)</h3>
           <div class="rule-row"><span>RSI(14) [Prefer 55–70]</span><strong class="${stock.rsi14 >= 55 && stock.rsi14 <= 70 ? 'bull' : stock.rsi14 > 70 ? 'warn' : 'muted'}">${fmtNum(stock.rsi14, 1)}</strong></div>
-          <div class="rule-row"><span>MACD(12,26,9) Histogram</span><strong class="${stock.macdHist > 0 && stock.macdRising ? 'bull' : 'bear'}">${fmtNum(stock.macdHist, 2)} (${stock.macdRising ? 'Rising ↗' : 'Falling ↘'})</strong></div>
+          <div class="rule-row"><span>MACD(12,26,9) / Signal / Hist</span><strong class="${stock.macd > 0 && stock.macd > stock.macdSignal ? 'bull' : 'bear'}">${fmtNum(stock.macd, 2)} / ${fmtNum(stock.macdSignal, 2)} (${stock.macdRising ? '↗' : '↘'})</strong></div>
+          <div class="rule-row"><span>StochRSI(14,14,3,3) %K / %D</span><strong class="${stock.stochRsiBull ? 'bull' : 'bear'}">${fmtNum(stock.stochRsiK, 1)} / ${fmtNum(stock.stochRsiD, 1)}</strong></div>
           <div class="rule-row"><span>Supertrend(10,3) Daily</span><strong class="${stock.supertrendBull ? 'bull' : 'bear'}">${stock.supertrendBull ? 'Bullish' : 'Bearish'} @ ${fmtPrice(stock.supertrend)}</strong></div>
           <div class="rule-row"><span>Volume vs 10D Avg [&ge;1.5&times; BO]</span><strong class="${stock.volRatio10 >= 1.5 ? 'bull' : ''}">${fmtNum(stock.volRatio10, 2)}&times; (Range/ATR ${fmtNum(ev.rangeContractRatio, 2)})</strong></div>
-          <div class="rule-row"><span>RS vs Nifty 500 (1M / 3M)</span><strong class="${stock.rsNifty1m >= 0 ? 'bull' : 'bear'}">${fmtSigned(stock.rsNifty1m)} / ${fmtSigned(stock.rsNifty3m)}</strong></div>
-          <div class="rule-row"><span>RS vs Sector (${escHtml(stock.sector)})</span><strong class="${stock.rsSector1m >= 0 ? 'bull' : 'bear'}">${fmtSigned(stock.rsSector1m)}</strong></div>
+          <div class="rule-row"><span>RS vs Nifty 500 / Sector</span><strong class="${stock.rsNifty1m >= 0 ? 'bull' : 'bear'}">${fmtSigned(stock.rsNifty1m)} / ${fmtSigned(stock.rsSector1m)}</strong></div>
           <div class="rule-row"><span>ATR(14) &amp; 10D Liquidity</span><span class="mono">${fmtPrice(stock.atr14)} (${fmtNum(stock.atrPct, 1)}%) &bull; ₹${fmtNum(stock.avgTurnoverCr, 1)} Cr</span></div>
         </div>
         <div class="rule-box">
@@ -2676,9 +2755,9 @@ Supertrend(10, 3) direction == bullish
       // Auto-evaluated 12-Point Pre-Trade Checklist (Handbook Section 15)
       const secObj = (appData.sectors || []).find(x => x.name === stock.sector);
       const secLeading = secObj ? (secObj.status === 'Leading' || secObj.status === 'Improving') : stock.rsSector1m > 0;
-      const hasSetup = ev.setups.breakout || ev.setups.pullback20 || ev.setups.undercutReclaim || ev.setups.tight1020;
+      const hasSetup = ev.setups.breakout || ev.setups.pullback20 || ev.setups.undercutReclaim || ev.setups.tight1020 || c7.full;
       const volConsistent = (ev.setups.breakout && stock.volRatio10 >= 1.5) || (ev.setups.pullback20 && stock.volRatio10 <= 1.05) || (ev.setups.undercutReclaim && stock.volRatio10 >= 1.0) || (ev.setups.tight1020 && stock.volRatio10 <= 0.95);
-      const enhOk = (stock.rsi14 >= 55 && stock.rsi14 <= 70) && stock.macdHist > 0 && stock.supertrendBull;
+      const enhOk = (stock.rsi14 > 55 && stock.rsi14 <= 70) && stock.macd > 0 && stock.macd > stock.macdSignal && stock.stochRsiBull && stock.supertrendBull;
 
       const checks = [
         { auto: reg.regime === 'Constructive', text: `Market regime supportive (${reg.regime || 'Mixed'})` },
@@ -2688,7 +2767,7 @@ Supertrend(10, 3) direction == bullish
         { auto: secLeading, text: `Sector (${stock.sector}) showing relative strength` },
         { auto: hasSetup, text: `Defined setup (${ev.primarySetup}) — not arbitrary` },
         { auto: volConsistent, text: `Volume behaviour consistent (${fmtNum(stock.volRatio10, 2)}x 10D avg)` },
-        { auto: enhOk, text: `RSI (${fmtNum(stock.rsi14, 1)}), MACD & Supertrend checked` },
+        { auto: enhOk, text: `RSI (${fmtNum(stock.rsi14, 1)}), MACD, StochRSI & Supertrend checked` },
         { auto: ev.plan.roomToResR >= 2.0, text: `Entry, stop, and 2R space marked (${fmtNum(ev.plan.roomToResR, 1)}R room)` },
         { auto: true, text: `Position size calculated from fixed rupee risk limit` },
         { auto: false, text: `Checked results, corporate actions & overnight event risk` },
@@ -2722,7 +2801,7 @@ Supertrend(10, 3) direction == bullish
       const cols = [
         'close', 'open', 'high', 'low', 'change', 'volume', 'average_volume_10d_calc',
         'SMA10', 'SMA20', 'SMA50', 'SMA200', 'EMA10', 'EMA20', 'EMA50', 'EMA200',
-        'RSI', 'MACD.macd', 'MACD.signal', 'ATR'
+        'RSI', 'MACD.macd', 'MACD.signal', 'ATR', 'Stoch.RSI.K', 'Stoch.RSI.D'
       ];
       let updated = 0;
       // Chunk into batches of 350 tickers
@@ -2751,9 +2830,17 @@ Supertrend(10, 3) direction == bullish
             s.volRatio10 = Number((s.volume / s.volAvg10).toFixed(2));
           }
           if (d[15] != null) s.rsi14 = Number(Number(d[15]).toFixed(1));
+          if (d[16] != null) s.macd = Number(Number(d[16]).toFixed(2));
+          if (d[17] != null) s.macdSignal = Number(Number(d[17]).toFixed(2));
+          if (d[16] != null && d[17] != null) s.macdHist = Number((s.macd - s.macdSignal).toFixed(2));
           if (d[18] != null && Number(d[18]) > 0) s.atr14 = Number(Number(d[18]).toFixed(2));
+          if (d[19] != null && d[20] != null) {
+            s.stochRsiK = Number(Number(d[19]).toFixed(1));
+            s.stochRsiD = Number(Number(d[20]).toFixed(1));
+            s.stochRsiBull = s.stochRsiK > s.stochRsiD;
+          }
 
-          // Update SMA & EMA values & ATR extension live
+          // Update SMA & EMA values, ATR extension, and 7-factor 44-MA confluence live
           const updateMode = (ev, baseIdx) => {
             if (!ev) return;
             if (d[baseIdx] != null) ev.ma10 = Number(Number(d[baseIdx]).toFixed(2));
@@ -2768,6 +2855,22 @@ Supertrend(10, 3) direction == bullish
             ev.dist.ma20 = Number(((c - ev.ma20) / ev.ma20 * 100).toFixed(2));
             ev.dist.ma50 = Number(((c - ev.ma50) / ev.ma50 * 100).toFixed(2));
             ev.dist.ma200 = Number(((c - ev.ma200) / ev.ma200 * 100).toFixed(2));
+            if (ev.ma44) {
+              ev.above44 = c > ev.ma44;
+              ev.dist.ma44 = Number(((c - ev.ma44) / ev.ma44 * 100).toFixed(2));
+              const near44 = (ev.dist.ma44 >= -2.0 && ev.dist.ma44 <= 5.5) || (s.atr14 > 0 && Math.abs(c - ev.ma44) <= 1.5 * s.atr14 && c >= ev.ma44 * 0.98);
+              const checks = {
+                above10: ev.above10,
+                above20: ev.above20,
+                near44,
+                rsiGt55: s.rsi14 > 55.0,
+                macdPos: s.macd > 0.0,
+                macdAboveSig: s.macd > s.macdSignal,
+                stochRsiBull: Boolean(s.stochRsiBull)
+              };
+              const count = Object.values(checks).filter(Boolean).length;
+              ev.confluence7 = { checks, count, full: count === 7, strong: count >= 6 };
+            }
             if (s.atr14 > 0) {
               ev.ext50Atr = Number(((c - ev.ma50) / s.atr14).toFixed(2));
               ev.plan.trim7Atr = Number((ev.ma50 + 7 * s.atr14).toFixed(2));
@@ -3103,6 +3206,9 @@ Supertrend(10, 3) direction == bullish
       ['m-capital', 'm-riskpct', 'm-entry', 'm-stop'].forEach(id => {
         document.getElementById(id).addEventListener('input', updateModalCalc);
       });
+      document.getElementById('chk-chart-ma44').addEventListener('change', () => {
+        if (state.activeStock) renderModalChart(state.activeStock);
+      });
       document.getElementById('chk-chart-st').addEventListener('change', () => {
         if (state.activeStock) renderModalChart(state.activeStock);
       });
@@ -3215,17 +3321,19 @@ Supertrend(10, 3) direction == bullish
         const m = state.maMode.toUpperCase();
         downloadCsv(
           `nse_${state.page}_${state.maMode}_swing_${appData.meta?.lastMarketDate || 'latest'}.csv`,
-          ['Symbol', 'Name', 'Sector', 'Tier', 'FnO', 'LTP', 'Chg%', 'PrimarySetup', 'ORB_High', 'ORB_Low', 'ORB_Status', 'PDH', 'PDL', 'PD_Status', 'ORB_PD_Confluence', `${m}10`, `${m}20`, `${m}50`, `${m}200`, 'Dist20%', 'Trail10', 'Ext50_ATR', 'RSI14', 'MACD_Hist', 'Supertrend', 'VolRatio10D', 'TurnoverCr', 'RS_N500_1M', 'RS_Sec_1M', 'Entry', 'Stop', 'Target2R', 'Trim7ATR', 'Score'],
+          ['Symbol', 'Name', 'Sector', 'Tier', 'FnO', 'LTP', 'Chg%', 'PrimarySetup', 'Conf7_Count', 'Conf7_Full', 'ORB_High', 'ORB_Low', 'ORB_Status', 'PDH', 'PDL', 'PD_Status', 'ORB_PD_Confluence', `${m}10`, `${m}20`, `${m}44`, 'Dist44%', `${m}50`, `${m}200`, 'Dist20%', 'Trail10', 'Ext50_ATR', 'RSI14', 'MACD', 'MACD_Signal', 'MACD_Hist', 'StochRSI_K', 'StochRSI_D', 'Supertrend', 'VolRatio10D', 'TurnoverCr', 'RS_N500_1M', 'RS_Sec_1M', 'Entry', 'Stop', 'Target2R', 'Trim7ATR', 'Score'],
           rows.map(s => {
             const ev = getEval(s);
             const op = s.orbPd || {};
+            const c7 = ev.confluence7 || {};
             return [
               s.symbol, s.name, s.sector, s.capTier, s.isFnO ? 'F&O' : 'Cash',
-              s.ltp, s.changePct, ev.primarySetup,
+              s.ltp, s.changePct, ev.primarySetup, c7.count ?? 0, c7.full ? 'YES' : 'NO',
               op.orbHigh ?? '', op.orbLow ?? '', op.orbStatus ?? '',
               op.pdh ?? '', op.pdl ?? '', op.pdStatus ?? '', op.confluence ?? '',
-              ev.ma10, ev.ma20, ev.ma50, ev.ma200,
-              ev.dist.ma20, ev.trail10Status, ev.ext50Atr, s.rsi14, s.macdHist,
+              ev.ma10, ev.ma20, ev.ma44 ?? '', ev.dist?.ma44 ?? '', ev.ma50, ev.ma200,
+              ev.dist.ma20, ev.trail10Status, ev.ext50Atr, s.rsi14, s.macd, s.macdSignal, s.macdHist,
+              s.stochRsiK ?? '', s.stochRsiD ?? '',
               s.supertrendBull ? 'Bullish' : 'Bearish', s.volRatio10, s.avgTurnoverCr,
               s.rsNifty1m, s.rsSector1m, ev.plan.entry, ev.plan.stop, ev.plan.t2r, ev.plan.trim7Atr,
               getStockScore(s)

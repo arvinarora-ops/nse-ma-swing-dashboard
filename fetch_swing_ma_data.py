@@ -522,6 +522,44 @@ def calc_rsi_series(closes, period=14):
     return out
 
 
+def calc_stoch_rsi_series(rsi_series, stoch_len=14, smooth_k=3, smooth_d=3):
+    """Standard TradingView Stochastic RSI(14, 14, 3, 3): %K = SMA(raw, 3), %D = SMA(%K, 3)."""
+    n = len(rsi_series)
+    raw = [None] * n
+    valid_raw = []
+    valid_idx = []
+    for i in range(n):
+        if rsi_series[i] is None or i < stoch_len - 1:
+            continue
+        window = [v for v in rsi_series[i - stoch_len + 1 : i + 1] if v is not None]
+        if len(window) < stoch_len:
+            continue
+        lo = min(window)
+        hi = max(window)
+        val = 50.0 if (hi - lo) <= 1e-9 else ((rsi_series[i] - lo) / (hi - lo)) * 100.0
+        raw[i] = val
+        valid_raw.append(val)
+        valid_idx.append(i)
+
+    k_series = [None] * n
+    d_series = [None] * n
+    if len(valid_raw) >= smooth_k:
+        k_vals = calc_sma_series(valid_raw, smooth_k)
+        valid_k = []
+        valid_k_idx = []
+        for idx, kv in zip(valid_idx, k_vals):
+            if kv is not None:
+                k_series[idx] = kv
+                valid_k.append(kv)
+                valid_k_idx.append(idx)
+        if len(valid_k) >= smooth_d:
+            d_vals = calc_sma_series(valid_k, smooth_d)
+            for idx, dv in zip(valid_k_idx, d_vals):
+                if dv is not None:
+                    d_series[idx] = dv
+    return k_series, d_series
+
+
 def calc_macd_series(closes, fast=12, slow=26, signal=9):
     ema_fast = calc_ema_series(closes, fast)
     ema_slow = calc_ema_series(closes, slow)
@@ -640,9 +678,9 @@ def pct_return(closes, bars_ago):
     return round(((closes[-1] - closes[-1 - bars_ago]) / closes[-1 - bars_ago]) * 100.0, 2)
 
 
-def evaluate_ma_system(bars, closes, ma9_s, ma10_s, ma20_s, ma50_s, ma200_s, atr14, vol_ratio10, rsi14, macd_hist, macd_rising, st_bull, rs_nifty_1m, rs_sector_1m):
+def evaluate_ma_system(bars, closes, ma9_s, ma10_s, ma20_s, ma44_s, ma50_s, ma200_s, atr14, vol_ratio10, rsi14, macd_val, macd_sig, macd_hist, macd_rising, stoch_k, stoch_d, st_bull, rs_nifty_1m, rs_sector_1m):
     """
-    Evaluate all Article Method principles + Proposed NSE Enhancements for one MA system (SMA or EMA).
+    Evaluate all Article Method principles + Proposed NSE Enhancements + 7-Factor 44-MA Confluence for one MA system (SMA or EMA).
     """
     last = bars[-1]
     c = last["c"]
@@ -653,24 +691,49 @@ def evaluate_ma_system(bars, closes, ma9_s, ma10_s, ma20_s, ma50_s, ma200_s, atr
     ma9 = ma9_s[-1]
     ma10 = ma10_s[-1]
     ma20 = ma20_s[-1]
+    ma44 = ma44_s[-1]
     ma50 = ma50_s[-1]
     ma200 = ma200_s[-1]
 
-    if any(v is None for v in (ma10, ma20, ma50, ma200)):
+    if any(v is None for v in (ma10, ma20, ma44, ma50, ma200)):
         return None
 
     slope10, slope10_pct = classify_slope(ma10_s, 5, 0.20)
     slope20, slope20_pct = classify_slope(ma20_s, 5, 0.15)
+    slope44, slope44_pct = classify_slope(ma44_s, 10, 0.15)
     slope50, slope50_pct = classify_slope(ma50_s, 10, 0.15)
     slope200, slope200_pct = classify_slope(ma200_s, 20, 0.10)
 
     above_200 = c > ma200
     above_50 = c > ma50
+    above_44 = c > ma44
     above_20 = c > ma20
     above_10 = c > ma10
     ma50_gt_200 = ma50 > ma200
     ma20_gt_50 = ma20 > ma50
     ma10_gt_20 = ma10 > ma20
+
+    # 7-Factor 44-MA Momentum Confluence:
+    # 1. Price > 10 MA, 2. Price > 20 MA, 3. Price near 44 MA (-2% to +5.5% or <= 1.5 ATR while >= 0.98 * 44 MA),
+    # 4. RSI(14) > 55, 5. MACD > 0, 6. MACD > Signal, 7. StochRSI %K > %D
+    dist44_pct = round(((c - ma44) / ma44) * 100.0, 2) if ma44 else 0.0
+    near_44 = (-2.0 <= dist44_pct <= 5.5) or (atr14 > 0 and abs(c - ma44) <= 1.5 * atr14 and c >= ma44 * 0.98)
+    conf_checks = {
+        "above10": above_10,
+        "above20": above_20,
+        "near44": near_44,
+        "rsiGt55": rsi14 > 55.0,
+        "macdPos": macd_val > 0.0,
+        "macdAboveSig": macd_val > macd_sig,
+        "stochRsiBull": stoch_k > stoch_d,
+    }
+    conf_count = sum(1 for v in conf_checks.values() if v)
+    confluence7 = {
+        "checks": conf_checks,
+        "count": conf_count,
+        "full": conf_count == 7,
+        "strong": conf_count >= 6,
+    }
 
     # Preferred long structure (Article 4.B): price > rising 10, 20, 50; 50 > 200; 200 rising/flat
     aligned = above_10 and ma10_gt_20 and ma20_gt_50 and ma50_gt_200 and slope50 == "rising" and slope200 != "declining"
@@ -926,17 +989,20 @@ def evaluate_ma_system(bars, closes, ma9_s, ma10_s, ma20_s, ma50_s, ma200_s, atr
         "ma9": round(ma9, 2) if ma9 is not None else None,
         "ma10": round(ma10, 2),
         "ma20": round(ma20, 2),
+        "ma44": round(ma44, 2),
         "ma50": round(ma50, 2),
         "ma200": round(ma200, 2),
-        "slopes": {"ma10": slope10, "ma20": slope20, "ma50": slope50, "ma200": slope200},
-        "slopePcts": {"ma10": slope10_pct, "ma20": slope20_pct, "ma50": slope50_pct, "ma200": slope200_pct},
-        "dist": {"ma10": dist10_pct, "ma20": dist20_pct, "ma50": dist50_pct, "ma200": dist200_pct},
+        "slopes": {"ma10": slope10, "ma20": slope20, "ma44": slope44, "ma50": slope50, "ma200": slope200},
+        "slopePcts": {"ma10": slope10_pct, "ma20": slope20_pct, "ma44": slope44_pct, "ma50": slope50_pct, "ma200": slope200_pct},
+        "dist": {"ma10": dist10_pct, "ma20": dist20_pct, "ma44": dist44_pct, "ma50": dist50_pct, "ma200": dist200_pct},
         "aligned": aligned,
         "coreUptrend": core_uptrend,
         "above200": above_200,
         "above50": above_50,
+        "above44": above_44,
         "above20": above_20,
         "above10": above_10,
+        "confluence7": confluence7,
         "lost50_20d": lost50_20d,
         "crosses20d": crosses_20d,
         "isChoppy": is_choppy,
@@ -1053,11 +1119,15 @@ def analyze_stock(symbol, tv_meta_map, nifty500_perf1m, nifty500_perf3m, sector_
 
     # Indicators shared across SMA & EMA modes
     rsi_s = calc_rsi_series(closes, 14)
+    stoch_k_s, stoch_d_s = calc_stoch_rsi_series(rsi_s, 14, 3, 3)
     macd_l, macd_s, macd_h = calc_macd_series(closes, 12, 26, 9)
     atr_s = calc_atr_series(bars, 14)
     st_val_s, st_dir_s = calc_supertrend(bars, 10, 3.0)
 
     rsi14 = round(rsi_s[-1], 1) if rsi_s[-1] is not None else 50.0
+    stoch_k = round(stoch_k_s[-1], 1) if stoch_k_s[-1] is not None else 50.0
+    stoch_d = round(stoch_d_s[-1], 1) if stoch_d_s[-1] is not None else 50.0
+    stoch_bull = stoch_k > stoch_d
     macd_val = round(macd_l[-1], 2) if macd_l[-1] is not None else 0.0
     macd_sig = round(macd_s[-1], 2) if macd_s[-1] is not None else 0.0
     macd_hist = round(macd_h[-1], 2) if macd_h[-1] is not None else 0.0
@@ -1089,26 +1159,30 @@ def analyze_stock(symbol, tv_meta_map, nifty500_perf1m, nifty500_perf3m, sector_
     sec_p1m = sector_perf1m_map.get(sector, nifty500_perf1m)
     rs_sector_1m = round(p1m - sec_p1m, 2)
 
-    # SMA & EMA Series
+    # SMA & EMA Series (including 44 MA)
     sma9_s = calc_sma_series(closes, 9)
     sma10_s = calc_sma_series(closes, 10)
     sma20_s = calc_sma_series(closes, 20)
+    sma44_s = calc_sma_series(closes, 44)
     sma50_s = calc_sma_series(closes, 50)
     sma200_s = calc_sma_series(closes, 200)
 
     ema9_s = calc_ema_series(closes, 9)
     ema10_s = calc_ema_series(closes, 10)
     ema20_s = calc_ema_series(closes, 20)
+    ema44_s = calc_ema_series(closes, 44)
     ema50_s = calc_ema_series(closes, 50)
     ema200_s = calc_ema_series(closes, 200)
 
     sma_eval = evaluate_ma_system(
-        bars, closes, sma9_s, sma10_s, sma20_s, sma50_s, sma200_s,
-        atr14, vol_ratio10, rsi14, macd_hist, macd_rising, st_bull, rs_nifty_1m, rs_sector_1m
+        bars, closes, sma9_s, sma10_s, sma20_s, sma44_s, sma50_s, sma200_s,
+        atr14, vol_ratio10, rsi14, macd_val, macd_sig, macd_hist, macd_rising,
+        stoch_k, stoch_d, st_bull, rs_nifty_1m, rs_sector_1m
     )
     ema_eval = evaluate_ma_system(
-        bars, closes, ema9_s, ema10_s, ema20_s, ema50_s, ema200_s,
-        atr14, vol_ratio10, rsi14, macd_hist, macd_rising, st_bull, rs_nifty_1m, rs_sector_1m
+        bars, closes, ema9_s, ema10_s, ema20_s, ema44_s, ema50_s, ema200_s,
+        atr14, vol_ratio10, rsi14, macd_val, macd_sig, macd_hist, macd_rising,
+        stoch_k, stoch_d, st_bull, rs_nifty_1m, rs_sector_1m
     )
     if sma_eval is None or ema_eval is None:
         return None, None
@@ -1198,6 +1272,9 @@ def analyze_stock(symbol, tv_meta_map, nifty500_perf1m, nifty500_perf3m, sector_
         "rsNifty3m": rs_nifty_3m,
         "rsSector1m": rs_sector_1m,
         "rsi14": rsi14,
+        "stochRsiK": stoch_k,
+        "stochRsiD": stoch_d,
+        "stochRsiBull": stoch_bull,
         "macd": macd_val,
         "macdSignal": macd_sig,
         "macdHist": macd_hist,
@@ -1211,7 +1288,7 @@ def analyze_stock(symbol, tv_meta_map, nifty500_perf1m, nifty500_perf3m, sector_
         "ema": ema_eval,
     }
 
-    # Compact 120-day (~6 months) OHLCV + MA + Supertrend series for interactive chart modal
+    # Compact 120-day (~6 months) OHLCV + MA (10/20/50/200 + 44) + Supertrend series for interactive chart modal
     chart_slice = []
     start_idx = max(0, len(bars) - 120)
     for i in range(start_idx, len(bars)):
@@ -1229,6 +1306,8 @@ def analyze_stock(symbol, tv_meta_map, nifty500_perf1m, nifty500_perf3m, sector_
             round(ema200_s[i], 2) if ema200_s[i] is not None else None,
             round(st_val_s[i], 2) if st_val_s[i] is not None else None,
             1 if st_dir_s[i] == 1 else -1,
+            round(sma44_s[i], 2) if sma44_s[i] is not None else None,
+            round(ema44_s[i], 2) if ema44_s[i] is not None else None,
         ])
 
     return record, chart_slice
@@ -1262,6 +1341,8 @@ def compute_segment_breadth(stocks, segment_key):
         tight = sum(1 for s in subset if s[mode]["setups"]["tight1020"])
         trim7 = sum(1 for s in subset if s[mode]["ext50Atr"] >= 7.0)
         choppy = sum(1 for s in subset if s[mode]["isChoppy"])
+        conf7_full = sum(1 for s in subset if s[mode].get("confluence7", {}).get("full"))
+        conf7_strong = sum(1 for s in subset if s[mode].get("confluence7", {}).get("strong"))
         out[mode] = {
             "pctAbove200": round(above200 / n * 100.0, 1),
             "pctAbove50": round(above50 / n * 100.0, 1),
@@ -1274,6 +1355,8 @@ def compute_segment_breadth(stocks, segment_key):
             "tightCount": tight,
             "trim7Count": trim7,
             "choppyCount": choppy,
+            "confluence7Full": conf7_full,
+            "confluence7Strong": conf7_strong,
         }
     return out
 
